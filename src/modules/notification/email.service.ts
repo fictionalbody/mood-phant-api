@@ -7,12 +7,13 @@ export class EmailService {
   private transporter;
 
   constructor(private configService: ConfigService) {
-    //TODO: ADD AWS instead of Google
+    //TODO: ADD AWS SES
     this.transporter = nodemailer.createTransport({
-      service: 'gmail',
+      host: 'sandbox.smtp.mailtrap.io',
+      port: 587,
       auth: {
-        user: this.configService.get('EMAIL_USER'),
-        pass: this.configService.get('EMAIL_PASS'),
+        user: '08a0080869ec2a',
+        pass: '1a9ffe1d443d93',
       },
     });
   }
@@ -25,7 +26,7 @@ export class EmailService {
     const verificationLink = `${confirmUrl}?token=${token}`;
 
     await this.transporter.sendMail({
-      from: this.configService.get('EMAIL_USER'),
+      from: '"Test App" <test@example.com>',
       to: email,
       subject: 'Please Confirm Your Email Address',
       // text: `Перейдіть за посиланням, щоб підтвердити вашу пошту: ${verificationLink}`,

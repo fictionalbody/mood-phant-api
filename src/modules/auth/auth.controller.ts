@@ -1,9 +1,18 @@
-import { Controller, Post, Body, Res, Req, Patch } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  Res,
+  Req,
+  Patch,
+  UnauthorizedException,
+  BadRequestException,
+} from '@nestjs/common';
 import { Response, Request } from 'express';
 import { AuthService } from './auth.service';
 import { RegisterUserDto } from './dto/register-user.dto';
 import { JWT_REFRESH_CONFIG } from 'src/configs/jwt.config';
-import { TokenService } from './token.service';
+import { ApiBody } from '@nestjs/swagger';
 
 @Controller('auth')
 export class AuthController {
@@ -20,6 +29,12 @@ export class AuthController {
   }
 
   @Post('login')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { email: { type: 'string' }, password: { type: 'string' } },
+    },
+  })
   async login(
     @Body() body: { email: string; password: string },
     @Res() res: Response,
@@ -55,14 +70,24 @@ export class AuthController {
     return res.json({ message: 'Logged out successfully' });
   }
 
+  @ApiBody({
+    schema: { type: 'object', properties: { token: { type: 'string' } } },
+  })
   @Post('verify-email')
   async verifyEmail(@Res() res: Response, @Body('token') token: string) {
-    const { access_token, refresh_token } =
-      await await this.authService.verifyEmail(token);
+    try {
+      const { access_token, refresh_token } =
+        await this.authService.verifyEmail(token);
 
-    this.setRefreshTokenCookie(res, refresh_token);
+      this.setRefreshTokenCookie(res, refresh_token);
 
-    return res.json({ access_token });
+      return res.json({ access_token });
+    } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        throw new UnauthorizedException('Invalid token');
+      }
+      throw new BadRequestException('Invalid request');
+    }
   }
 
   private setRefreshTokenCookie(res: Response, token: string) {
