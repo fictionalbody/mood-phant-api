@@ -1,0 +1,136 @@
+import {
+  BadRequestException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { UsersService } from '../users/users.service';
+import { PasswordService } from './password.service';
+import { RegisterUserDto } from './dto/register-user.dto';
+import { ROLES } from 'src/configs/roles.config';
+import { TokenService } from './token.service';
+import { User } from '../users/entities/user.entity';
+import { EmailService } from '../notification/email.service';
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly passwordService: PasswordService,
+    private readonly tokenService: TokenService,
+    private readonly emailService: EmailService,
+  ) {}
+
+  async register(
+    registerUser: RegisterUserDto,
+  ): Promise<{ access_token: string; refresh_token: string }> {
+    const existingUser = await this.usersService.findByEmail(
+      registerUser.email,
+    );
+    if (existingUser) throw new UnauthorizedException('User already exists');
+
+    const hashedPassword = await this.passwordService.hashPassword(
+      registerUser.password,
+    );
+
+    const user = await this.usersService.create({
+      email: registerUser.email,
+      firstName: registerUser.firstName,
+      lastName: registerUser.lastName,
+      password: hashedPassword,
+      role: ROLES.GUEST,
+    });
+
+    const verificationToken = this.tokenService.generateVerificationToken(
+      user.email,
+    );
+    await this.emailService.sendVerificationEmail(
+      user.email,
+      verificationToken,
+      registerUser.confirmUrl,
+    );
+
+    return this.issueTokens(user);
+  }
+
+  async login(
+    email: string,
+    password: string,
+  ): Promise<{ access_token: string; refresh_token: string }> {
+    const user = await this.usersService.findByEmail(email);
+    if (!user) throw new UnauthorizedException('Incorrect email or password');
+
+    const isPasswordValid = await this.passwordService.comparePasswords(
+      password,
+      user.password,
+    );
+    if (!isPasswordValid)
+      throw new UnauthorizedException('Incorrect email or password');
+
+    return this.issueTokens(user);
+  }
+
+  async logout(refreshToken: string): Promise<void> {
+    if (!refreshToken) return;
+
+    try {
+      const decoded = this.tokenService.validateRefreshToken(refreshToken);
+      await this.usersService.updateRefreshToken(decoded.sub, undefined);
+    } catch (error) {
+      console.warn('Invalid refresh token on logout');
+    }
+  }
+
+  async refreshTokens(
+    refreshToken: string,
+  ): Promise<{ access_token: string; refresh_token: string }> {
+    const decoded = this.tokenService.validateRefreshToken(refreshToken);
+    const user = await this.usersService.findOne(decoded.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+
+    const isValid = await this.tokenService.compareRefreshToken(
+      refreshToken,
+      user.refreshToken,
+    );
+    if (!isValid) throw new UnauthorizedException('Invalid refresh token');
+
+    const tokens = this.tokenService.generateTokens({
+      email: user.email,
+      sub: user.id,
+      role: user.role,
+    });
+    const hashedRefreshToken = await this.tokenService.hashRefreshToken(
+      tokens.refresh_token,
+    );
+    await this.usersService.updateRefreshToken(user.id, hashedRefreshToken);
+
+    return tokens;
+  }
+
+  async issueTokens(user: User) {
+    const tokens = this.tokenService.generateTokens({
+      email: user.email,
+      sub: user.id,
+      role: user.role,
+    });
+
+    const hashedRefreshToken = await this.tokenService.hashRefreshToken(
+      tokens.refresh_token,
+    );
+    await this.usersService.updateRefreshToken(user.id, hashedRefreshToken);
+
+    return tokens;
+  }
+
+  async verifyEmail(token: string) {
+    const { email } = this.tokenService.verifyVerificationToken(token);
+    const user = await this.usersService.findByEmail(email);
+
+    if (!user) throw new UnauthorizedException('Invalid token');
+    if (user.role !== ROLES.GUEST)
+      throw new UnauthorizedException('Email already verified');
+
+    await this.usersService.update(user.id, { role: ROLES.USER });
+
+    return this.issueTokens(user);
+  }
+}
