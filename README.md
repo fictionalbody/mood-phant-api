@@ -5,22 +5,22 @@
  │   │   ├── users.module.ts
  │   │   ├── users.service.ts
  │   │   ├── users.controller.ts
- │   │   ├── users.resolver.ts (якщо GraphQL)
+ │   │   ├── users.resolver.ts
  │   │   ├── dto/
  │   │   ├── entities/
  │   │   ├── repositories/
  │   │   ├── interfaces/
  │   │   ├── providers/
- │   ├── ... (інші модулі)
+ │   ├── ...
  │
- ├── /config (конфігурації)
+ ├── /config
  │   ├── config.module.ts
  │   ├── config.service.ts
  │   ├── database.config.ts
  │   ├── jwt.config.ts
  │   ├── env.ts
  │
- ├── /common (загальні утиліти, інтерфейси, декоратори, фільтри)
+ ├── /common
  │   ├── /decorators
  │   ├── /filters
  │   ├── /interceptors
