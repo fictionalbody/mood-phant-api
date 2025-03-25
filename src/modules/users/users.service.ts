@@ -27,12 +27,13 @@ export class UsersService {
     });
   }
 
+  //TODO: ADD types for pagination
   async findAll(
     page: number = 1,
     pageSize: number = 10,
     sortBy: string = 'createdAt',
     sortOrder: SortingOrder = 'DESC',
-  ): Promise<{ users: User[]; total: number }> {
+  ) {
     const { limit, offset } = QueryHelper.getPagination(page, pageSize);
     const order = QueryHelper.getSorting({
       sortBy,
@@ -69,5 +70,12 @@ export class UsersService {
     refreshToken: string | undefined,
   ): Promise<void> {
     await this.userModel.update({ refreshToken }, { where: { id: userId } });
+  }
+
+  async updatePassword(userId: string, newPassword: string): Promise<void> {
+    await this.userModel.update(
+      { password: newPassword },
+      { where: { id: userId } },
+    );
   }
 }

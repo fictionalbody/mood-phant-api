@@ -1,5 +1,13 @@
+import * as dayjs from 'dayjs';
 import { Sorting } from '../interfaces/sort.interface';
-import { Order } from 'sequelize';
+import { Order, Op } from 'sequelize';
+
+export type CreatedAtRange =
+  | { [Op.between]: [Date, Date] }
+  | { [Op.gte]: Date }
+  | { [Op.lte]: Date };
+
+const MAX_DATE_RANGE_DAYS = 30;
 
 export class QueryHelper {
   static getPagination(page: number, pageSize: number) {
@@ -11,5 +19,43 @@ export class QueryHelper {
 
   static getSorting({ sortBy, sortOrder }: Sorting): Order {
     return [[sortBy, sortOrder]];
+  }
+
+  static getDateRange(from?: Date, to?: Date): CreatedAtRange | undefined {
+    if (from && to) {
+      return { [Op.between]: [from, to] };
+    } else if (from) {
+      return { [Op.gte]: from };
+    } else if (to) {
+      return { [Op.lte]: to };
+    }
+    return undefined;
+  }
+
+  static getDateRangeViolationReason(
+    from?: Date,
+    to?: Date,
+    maxDays = 30,
+  ): string | null {
+    const now = dayjs();
+
+    if (from && to) {
+      const diffDays = dayjs(to).diff(dayjs(from), 'day');
+      if (diffDays < 0 || diffDays > maxDays) {
+        return `The range between "from" and "to" cannot exceed ${maxDays} days`;
+      }
+    } else if (from) {
+      const diffDays = now.diff(dayjs(from), 'day');
+      if (diffDays > maxDays) {
+        return `The "from" date cannot be more than ${maxDays} days in the past`;
+      }
+    } else if (to) {
+      const diffDays = dayjs(to).diff(now, 'day');
+      if (diffDays < -maxDays) {
+        return `The "to" date cannot be more than ${maxDays} days in the future`;
+      }
+    }
+
+    return null;
   }
 }

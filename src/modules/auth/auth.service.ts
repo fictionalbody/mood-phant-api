@@ -8,8 +8,9 @@ import { PasswordService } from './password.service';
 import { RegisterUserDto } from './dto/register-user.dto';
 import { ROLES } from 'src/configs/roles.config';
 import { TokenService } from './token.service';
-import { User } from '../users/entities/user.entity';
 import { EmailService } from '../notification/email.service';
+import { AuthUser } from 'src/common/interfaces';
+import { UpdatePasswordDto } from './dto/update-password.dto';
 
 @Injectable()
 export class AuthService {
@@ -19,6 +20,30 @@ export class AuthService {
     private readonly tokenService: TokenService,
     private readonly emailService: EmailService,
   ) {}
+
+  async updatePassword(
+    user: AuthUser,
+    updatePasswordDto: UpdatePasswordDto,
+  ): Promise<void> {
+    const { currentPassword, newPassword } = updatePasswordDto;
+
+    const userEntity = await this.usersService.findOne(user.id);
+    if (!userEntity) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    const isPasswordValid = await this.passwordService.comparePasswords(
+      currentPassword,
+      userEntity.password,
+    );
+    if (!isPasswordValid) {
+      throw new BadRequestException('Current password is incorrect');
+    }
+
+    const hashedNewPassword =
+      await this.passwordService.hashPassword(newPassword);
+    await this.usersService.updatePassword(user.id, hashedNewPassword);
+  }
 
   async register(
     registerUser: RegisterUserDto,
@@ -49,23 +74,37 @@ export class AuthService {
       registerUser.confirmUrl,
     );
 
-    return this.issueTokens(user);
+    return this.issueTokens({
+      id: user.id,
+      email: user.email,
+      fullName: `${user.firstName} ${user.lastName}`,
+      role: user.role,
+    });
   }
 
-  async login(
+  async validateUser(
     email: string,
     password: string,
-  ): Promise<{ access_token: string; refresh_token: string }> {
+  ): Promise<AuthUser | null> {
     const user = await this.usersService.findByEmail(email);
-    if (!user) throw new UnauthorizedException('Incorrect email or password');
+    if (!user) return null;
 
     const isPasswordValid = await this.passwordService.comparePasswords(
       password,
       user.password,
     );
-    if (!isPasswordValid)
-      throw new UnauthorizedException('Incorrect email or password');
+    if (!isPasswordValid) return null;
 
+    return {
+      id: user.id,
+      fullName: `${user.firstName} ${user.lastName}`,
+      email: user.email,
+      role: user.role,
+    };
+  }
+  async login(
+    user: AuthUser,
+  ): Promise<{ access_token: string; refresh_token: string }> {
     return this.issueTokens(user);
   }
 
@@ -106,9 +145,10 @@ export class AuthService {
     return tokens;
   }
 
-  async issueTokens(user: User) {
+  async issueTokens(user: AuthUser) {
     const tokens = this.tokenService.generateTokens({
       email: user.email,
+      fullName: user.fullName,
       sub: user.id,
       role: user.role,
     });
@@ -131,6 +171,11 @@ export class AuthService {
 
     await this.usersService.update(user.id, { role: ROLES.USER });
 
-    return this.issueTokens(user);
+    return this.issueTokens({
+      id: user.id,
+      fullName: `${user.firstName} ${user.lastName}`,
+      email: user.email,
+      role: user.role,
+    });
   }
 }

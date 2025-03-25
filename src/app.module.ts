@@ -6,6 +6,10 @@ import { SequelizeModule } from '@nestjs/sequelize';
 import { AuthModule } from './modules/auth/auth.module';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import * as Joi from 'joi';
+import { APP_GUARD } from '@nestjs/core';
+import { OwnershipGuard, RolesGuard, JwtAuthGuard } from './common/guards';
+import { MoodsModule } from './modules/moods/moods.module';
+import { ThoughtsModule } from './modules/thoughts/thoughts.module';
 
 @Module({
   imports: [
@@ -41,8 +45,24 @@ import * as Joi from 'joi';
     }),
     UsersModule,
     AuthModule,
+    MoodsModule,
+    ThoughtsModule,
   ],
-  controllers: [AppController],
-  providers: [AppService],
+  // controllers: [AppController],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: OwnershipGuard,
+    },
+    AppService,
+  ],
 })
 export class AppModule {}

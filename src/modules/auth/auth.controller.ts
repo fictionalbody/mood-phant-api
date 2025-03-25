@@ -4,20 +4,38 @@ import {
   Body,
   Res,
   Req,
-  Patch,
   UnauthorizedException,
   BadRequestException,
+  UseGuards,
+  Patch,
 } from '@nestjs/common';
 import { Response, Request } from 'express';
 import { AuthService } from './auth.service';
 import { RegisterUserDto } from './dto/register-user.dto';
 import { JWT_REFRESH_CONFIG } from 'src/configs/jwt.config';
-import { ApiBody } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { LocalAuthGuard } from 'src/common/guards';
+import { HttpRequest } from 'src/common/interfaces';
+import { Public, ResourceOwner } from 'src/common/decorators';
+import { LoginUserDto } from './dto/login-user.dto';
+import { AuthResponseDto } from './dto/auth-response.dto';
+import { RefreshResponseDto } from './dto/refresh-response.dto';
+import { UpdatePasswordDto } from './dto/update-password.dto';
 
+@ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @Public()
+  @ApiOperation({ operationId: 'register' })
+  @ApiOkResponse({ type: AuthResponseDto })
   @Post('register')
   async register(@Body() body: RegisterUserDto, @Res() res: Response) {
     const { access_token, refresh_token } =
@@ -28,36 +46,40 @@ export class AuthController {
     return res.json({ access_token });
   }
 
+  @ApiOperation({ operationId: 'login' })
+  @Public()
+  @UseGuards(LocalAuthGuard)
+  @ApiOkResponse({ type: AuthResponseDto })
   @Post('login')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: { email: { type: 'string' }, password: { type: 'string' } },
-    },
-  })
   async login(
-    @Body() body: { email: string; password: string },
+    @Req() req: HttpRequest,
+    @Body() body: LoginUserDto,
     @Res() res: Response,
   ) {
     const { access_token, refresh_token } = await this.authService.login(
-      body.email,
-      body.password,
+      req.user,
     );
+
     this.setRefreshTokenCookie(res, refresh_token);
     return res.json({ access_token });
   }
 
+  @ApiOperation({ operationId: 'refreshToken' })
+  @ApiOkResponse({ type: RefreshResponseDto })
+  @Public()
   @Post('refresh')
   async refresh(@Req() req: Request, @Res() res: Response) {
-    //TODO: Validate refresh token
-    //if (!refreshToken) throw new UnauthorizedException('Refresh token missing');
     const refreshToken = req.cookies.refresh_token;
+
+    if (!refreshToken) throw new UnauthorizedException('Refresh token missing');
+
     const tokens = await this.authService.refreshTokens(refreshToken);
 
     this.setRefreshTokenCookie(res, tokens.refresh_token);
     return res.json({ access_token: tokens.access_token });
   }
 
+  @ApiOperation({ operationId: 'logout' })
   @Post('logout')
   async logout(@Req() req: Request, @Res() res: Response) {
     await this.authService.logout(req.cookies.refresh_token);
@@ -70,9 +92,12 @@ export class AuthController {
     return res.json({ message: 'Logged out successfully' });
   }
 
+  @ApiOperation({ operationId: 'verifyEmail' })
   @ApiBody({
     schema: { type: 'object', properties: { token: { type: 'string' } } },
   })
+  @Public()
+  @ApiOkResponse({ type: AuthResponseDto })
   @Post('verify-email')
   async verifyEmail(@Res() res: Response, @Body('token') token: string) {
     try {
@@ -88,6 +113,25 @@ export class AuthController {
       }
       throw new BadRequestException('Invalid request');
     }
+  }
+
+  @ApiOperation({ operationId: 'updatePassword' })
+  @ApiBearerAuth()
+  @Patch('update-password')
+  async updatePassword(
+    @Req() req: HttpRequest,
+    @Body() body: UpdatePasswordDto,
+    @Res() res: Response,
+  ) {
+    const user = req.user;
+    await this.authService.updatePassword(user, body);
+
+    res.clearCookie(JWT_REFRESH_CONFIG.cookieName, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'strict',
+    });
+    return res.json({ message: 'Password updated successfully' });
   }
 
   private setRefreshTokenCookie(res: Response, token: string) {

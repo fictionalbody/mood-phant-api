@@ -3,4 +3,5 @@ export interface Sorting {
   sortOrder: SortingOrder;
 }
 
-export type SortingOrder = 'ASC' | 'DESC';
+export const SORTING_ORDER_VALUES = ['ASC', 'DESC'] as const;
+export type SortingOrder = (typeof SORTING_ORDER_VALUES)[number];
