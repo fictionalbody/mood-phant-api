@@ -20,7 +20,9 @@ import {
 import { ThoughtDto, ThoughtListDto, UpdateThoughtDto } from './dto';
 import { HttpRequest } from 'src/common/interfaces';
 import { PaginatedQueryDto } from 'src/common/dto';
+import { ApiTimezoneHeader } from 'src/common/decorators';
 
+@ApiTimezoneHeader()
 @ApiBearerAuth()
 @Controller('thoughts')
 export class ThoughtsController {
@@ -30,12 +32,13 @@ export class ThoughtsController {
   @ApiOkResponse({ type: ThoughtDto })
   @Post()
   create(
-    @Req() { user }: HttpRequest,
+    @Req() { user, timezone }: HttpRequest,
     @Body() createThoughtDto: CreateThoughtDto,
   ) {
     return this.thoughtsService.create({
       ...createThoughtDto,
       userId: user.id,
+      timezone,
     });
   }
 

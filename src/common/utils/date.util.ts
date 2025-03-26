@@ -1,5 +1,7 @@
 import * as dayjs from 'dayjs';
 
+import { toZonedTime } from 'date-fns-tz';
+
 type DateRangeValidationParams = {
   date: Date;
   minDate?: Date;
@@ -11,6 +13,13 @@ export class DateHelper {
     dayStart: dayjs(date).startOf('day').toDate(),
     dayEnd: dayjs(date).endOf('day').toDate(),
   });
+  static getZoneStartAndEndOfDay = (date: Date, timezone: string) => {
+    return this.getStartAndEndOfDay(this.getZoneDate(date, timezone));
+  };
+  static getZoneDate = (date: Date, timezone: string) => {
+    return toZonedTime(date, timezone);
+  };
+
   static getDateRangeViolationReason = ({
     date,
     minDate,

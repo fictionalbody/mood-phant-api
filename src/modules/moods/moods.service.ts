@@ -10,7 +10,7 @@ import { Mood } from './entities/mood.entity';
 import { InjectModel } from '@nestjs/sequelize';
 import { DateHelper, QueryHelper } from 'src/common/utils';
 import { Op, WhereOptions } from 'sequelize';
-import { MoodFindAllParams } from './interfaces';
+import { MoodCreateParams, MoodFindAllParams } from './interfaces';
 import { MoodFindAllDto } from './dto/find-all-mood.dto';
 import { plainToInstance } from 'class-transformer';
 import { MoodDto } from './dto/mood.dto';
@@ -22,25 +22,28 @@ export class MoodsService {
     private moodModel: typeof Mood,
     private readonly usersService: UsersService,
   ) {}
-  async create(mood: { userId: string; rating: number }) {
+  async create(mood: MoodCreateParams) {
     const existingUser = await this.usersService.findOne(mood.userId);
 
     if (!existingUser) {
       throw new NotFoundException('User is not found');
     }
 
-    const { dayStart, dayEnd } = DateHelper.getStartAndEndOfDay(new Date());
-    const existMood = await this.moodModel.findOne({
+    const { dayStart, dayEnd } = DateHelper.getZoneStartAndEndOfDay(
+      new Date(),
+      mood.timezone,
+    );
+
+    const existMoods = await this.moodModel.count({
       where: {
         userId: mood.userId,
         createdAt: {
-          [Op.gte]: dayStart,
-          [Op.lte]: dayEnd,
+          [Op.between]: [dayStart, dayEnd],
         },
       },
     });
 
-    if (existMood)
+    if (!!existMoods)
       throw new ConflictException('A record has already been created today.');
 
     return this.moodModel.create(mood);

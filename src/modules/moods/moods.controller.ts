@@ -11,7 +11,9 @@ import { MoodDto } from './dto/mood.dto';
 import { HttpRequest } from 'src/common/interfaces';
 import { PaginatedQueryDto } from 'src/common/dto';
 import { MoodFindAllDto } from './dto/find-all-mood.dto';
+import { ApiTimezoneHeader } from 'src/common/decorators';
 
+@ApiTimezoneHeader()
 @ApiBearerAuth()
 @Controller('moods')
 export class MoodsController {
@@ -20,10 +22,14 @@ export class MoodsController {
   @ApiOperation({ operationId: 'createMood' })
   @ApiOkResponse({ type: MoodDto })
   @Post()
-  create(@Req() { user }: HttpRequest, @Body() createMoodDto: CreateMoodDto) {
+  create(
+    @Req() { user, timezone }: HttpRequest,
+    @Body() createMoodDto: CreateMoodDto,
+  ) {
     return this.moodsService.create({
       rating: createMoodDto.rating,
       userId: user.id,
+      timezone,
     });
   }
 
@@ -31,9 +37,13 @@ export class MoodsController {
   @ApiOperation({ operationId: 'getAllMoods' })
   @ApiOkResponse({ type: MoodFindAllDto })
   @Get()
-  findAll(@Req() { user }: HttpRequest, @Query() query: PaginatedQueryDto) {
+  findAll(
+    @Req() { user, timezone }: HttpRequest,
+    @Query() query: PaginatedQueryDto,
+  ) {
     return this.moodsService.findAllUserMoods({
       userId: user.id,
+      timezone: timezone,
       ...query,
     });
   }

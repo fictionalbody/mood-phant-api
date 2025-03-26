@@ -2,4 +2,5 @@ import { PaginatedQueryParams } from 'src/common/interfaces/paginated-query-para
 
 export interface MoodFindAllParams extends PaginatedQueryParams {
   userId: string;
+  timezone: string;
 }

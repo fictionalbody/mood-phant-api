@@ -19,7 +19,6 @@ import * as dayjs from 'dayjs';
 import { Op } from 'sequelize';
 
 const MAX_PAST_DAYS_FOR_APPEARED_AT = 7;
-
 @Injectable()
 export class ThoughtsService {
   constructor(
@@ -27,7 +26,10 @@ export class ThoughtsService {
     private thoughtModel: typeof Thought,
   ) {}
   async create(thought: ThoughtCreateParams) {
-    const today = dayjs().startOf('day').toDate();
+    const today = DateHelper.getZoneDate(
+      dayjs().startOf('day').toDate(),
+      thought.timezone,
+    );
     const minDate = dayjs(today)
       .subtract(MAX_PAST_DAYS_FOR_APPEARED_AT, 'day')
       .toDate();
@@ -45,13 +47,16 @@ export class ThoughtsService {
       thought.appearedAt,
     );
 
-    const listThoughts = await this.findAllUserThoughts({
-      userId: thought.userId,
-      from: dayStart,
-      to: dayEnd,
+    const existThoughts = await this.thoughtModel.count({
+      where: {
+        userId: thought.userId,
+        appearedAt: {
+          [Op.between]: [dayStart, dayEnd],
+        },
+      },
     });
 
-    if (listThoughts.total > 0) {
+    if (!!existThoughts) {
       throw new ConflictException(
         'A record has already been created for this date.',
       );
@@ -75,11 +80,11 @@ export class ThoughtsService {
 
     const { limit, offset } = QueryHelper.getPagination(page, pageSize);
     const order = QueryHelper.getSorting({ sortBy, sortOrder });
-    const createdAt = QueryHelper.getDateRange(from, to);
+    const appearedAt = QueryHelper.getDateRange(from, to);
 
     const where: WhereOptions<Thought> = { userId };
-    if (createdAt) {
-      where.createdAt = createdAt;
+    if (appearedAt) {
+      where.appearedAt = appearedAt;
     }
 
     const { count, rows } = await this.thoughtModel.findAndCountAll({
@@ -106,6 +111,8 @@ export class ThoughtsService {
       userId: updatedData.userId,
     });
 
+    let otherThought = null;
+
     if (appearedAt) {
       const today = dayjs().startOf('day').toDate();
       const minDate = dayjs(today)
@@ -121,10 +128,7 @@ export class ThoughtsService {
       if (violationReason) {
         throw new BadRequestException(violationReason);
       }
-    }
 
-    let otherThought = null;
-    if (appearedAt) {
       const { dayStart, dayEnd } = DateHelper.getStartAndEndOfDay(appearedAt);
 
       otherThought = await this.thoughtModel.findOne({

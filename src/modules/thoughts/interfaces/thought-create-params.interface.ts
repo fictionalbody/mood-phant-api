@@ -3,4 +3,5 @@ export interface ThoughtCreateParams {
   title: string;
   content: string;
   appearedAt: Date;
+  timezone: string;
 }

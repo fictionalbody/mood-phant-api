@@ -1,3 +1,5 @@
+import * as dayjs from 'dayjs';
+
 import {
   Column,
   CreatedAt,
@@ -12,8 +14,8 @@ import {
   InferAttributes,
   InferCreationAttributes,
 } from 'sequelize';
+
 import { User } from 'src/modules/users/entities/user.entity';
-import * as dayjs from 'dayjs';
 
 @Table({
   timestamps: true,

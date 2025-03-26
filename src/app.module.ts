@@ -1,15 +1,17 @@
-import { Module } from '@nestjs/common';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
-import { UsersModule } from './modules/users/users.module';
-import { SequelizeModule } from '@nestjs/sequelize';
-import { AuthModule } from './modules/auth/auth.module';
-import { ConfigModule, ConfigService } from '@nestjs/config';
 import * as Joi from 'joi';
+
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { JwtAuthGuard, OwnershipGuard, RolesGuard } from './common/guards';
+import { MiddlewareConsumer, Module } from '@nestjs/common';
+
 import { APP_GUARD } from '@nestjs/core';
-import { OwnershipGuard, RolesGuard, JwtAuthGuard } from './common/guards';
+import { AppService } from './app.service';
+import { AuthModule } from './modules/auth/auth.module';
 import { MoodsModule } from './modules/moods/moods.module';
+import { SequelizeModule } from '@nestjs/sequelize';
 import { ThoughtsModule } from './modules/thoughts/thoughts.module';
+import { TimezoneMiddleware } from './common/middleware';
+import { UsersModule } from './modules/users/users.module';
 
 @Module({
   imports: [
@@ -65,4 +67,8 @@ import { ThoughtsModule } from './modules/thoughts/thoughts.module';
     AppService,
   ],
 })
-export class AppModule {}
+export class AppModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(TimezoneMiddleware).forRoutes('*');
+  }
+}

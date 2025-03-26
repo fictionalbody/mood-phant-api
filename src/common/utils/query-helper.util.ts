@@ -1,6 +1,8 @@
 import * as dayjs from 'dayjs';
+
+import { Op, Order } from 'sequelize';
+
 import { Sorting } from '../interfaces/sort.interface';
-import { Order, Op } from 'sequelize';
 
 export type CreatedAtRange =
   | { [Op.between]: [Date, Date] }
@@ -35,7 +37,7 @@ export class QueryHelper {
   static getDateRangeViolationReason(
     from?: Date,
     to?: Date,
-    maxDays = 30,
+    maxDays = MAX_DATE_RANGE_DAYS,
   ): string | null {
     const now = dayjs();
 

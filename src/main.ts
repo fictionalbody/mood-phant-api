@@ -1,19 +1,22 @@
-import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import * as cookieParser from 'cookie-parser';
+
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+
+import { AppModule } from './app.module';
+import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  app.enableCors({
-    origin: 'http://localhost:5173', // Дозволити запити тільки з цього домену
-    // methods: 'GET,POST,PUT,DELETE', // Дозволені HTTP-методи
-    allowedHeaders: 'Content-Type,Authorization', // Дозволені заголовки
-    credentials: true, // Дозволити кукі та авторизаційні заголовки
-  });
+  const origins = process.env.FRONTEND_ORIGINS?.split(',') ?? [];
 
+  app.enableCors({
+    origin: origins,
+    // methods: 'GET,POST,PUT,DELETE',
+    allowedHeaders: 'Content-Type,Authorization,X-Timezone',
+    credentials: true,
+  });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -21,11 +24,8 @@ async function bootstrap() {
       skipMissingProperties: false,
     }),
   );
-
   app.setGlobalPrefix('api/v1.0');
-
   app.use(cookieParser());
-  app.useGlobalPipes(new ValidationPipe());
 
   const config = new DocumentBuilder()
     .setTitle('API Docs')
@@ -39,6 +39,7 @@ async function bootstrap() {
       description: 'Enter JWT token',
       in: 'header',
     })
+    .addGlobalParameters()
     .build();
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api/docs', app, document, {

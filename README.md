@@ -22,8 +22,12 @@
  │
  ├── /common
  │   ├── /decorators
+ │   ├── /constants
+ │   ├── /dto
+ │   ├── /interfaces
  │   ├── /filters
  │   ├── /interceptors
+ │   ├── /validators
  │   ├── /pipes
  │   ├── /guards
  │   ├── /utils
