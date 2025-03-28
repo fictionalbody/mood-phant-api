@@ -8,6 +8,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { AppService } from './app.service';
 import { AuthModule } from './modules/auth/auth.module';
 import { MoodsModule } from './modules/moods/moods.module';
+import { OtpModule } from './modules/otp/otp.module';
 import { SequelizeModule } from '@nestjs/sequelize';
 import { ThoughtsModule } from './modules/thoughts/thoughts.module';
 import { TimezoneMiddleware } from './common/middleware';
@@ -49,6 +50,7 @@ import { UsersModule } from './modules/users/users.module';
     AuthModule,
     MoodsModule,
     ThoughtsModule,
+    OtpModule,
   ],
   // controllers: [AppController],
   providers: [

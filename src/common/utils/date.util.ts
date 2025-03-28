@@ -37,4 +37,6 @@ export class DateHelper {
 
     return null;
   };
+
+  static dayjs = (date?: Date) => dayjs(date);
 }

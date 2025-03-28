@@ -1,16 +1,17 @@
-import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
-import { UsersModule } from '../users/users.module';
-import { JwtModule } from '@nestjs/jwt';
 import { JWT_CONFIG } from 'src/configs/jwt.config';
-import { PasswordService } from './password.service';
-import { ConfigModule, ConfigService } from '@nestjs/config';
-import { TokenService } from './token.service';
-import { NotificationModule } from '../notification/notification.module';
-import { PassportModule } from '@nestjs/passport';
+import { JwtModule } from '@nestjs/jwt';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { LocalStrategy } from './strategies/local.strategy';
+import { Module } from '@nestjs/common';
+import { NotificationModule } from '../notification/notification.module';
+import { PassportModule } from '@nestjs/passport';
+import { PasswordService } from './password.service';
+import { TokenService } from './token.service';
+import { UsersModule } from '../users/users.module';
 
 @Module({
   imports: [

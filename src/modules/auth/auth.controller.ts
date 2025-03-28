@@ -22,7 +22,11 @@ import {
 } from '@nestjs/swagger';
 import { LocalAuthGuard } from 'src/common/guards';
 import { HttpRequest } from 'src/common/interfaces';
-import { Public, ResourceOwner } from 'src/common/decorators';
+import {
+  ApiTimezoneHeader,
+  Public,
+  ResourceOwner,
+} from 'src/common/decorators';
 import { LoginUserDto } from './dto/login-user.dto';
 import { AuthResponseDto } from './dto/auth-response.dto';
 import { RefreshResponseDto } from './dto/refresh-response.dto';
@@ -115,30 +119,28 @@ export class AuthController {
     }
   }
 
-  @ApiOperation({ operationId: 'updatePassword' })
   @ApiBearerAuth()
+  @ApiTimezoneHeader()
+  @ApiOperation({ operationId: 'updatePassword' })
+  @ApiOkResponse({ type: AuthResponseDto })
   @Patch('update-password')
   async updatePassword(
-    @Req() req: HttpRequest,
+    @Req() { user }: HttpRequest,
     @Body() body: UpdatePasswordDto,
     @Res() res: Response,
   ) {
-    const user = req.user;
-    await this.authService.updatePassword(user, body);
+    const tokens = await this.authService.updatePassword(user, body);
 
-    res.clearCookie(JWT_REFRESH_CONFIG.cookieName, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'strict',
-    });
-    return res.json({ message: 'Password updated successfully' });
+    this.setRefreshTokenCookie(res, tokens.refresh_token);
+
+    return res.json({ access_token: tokens.access_token });
   }
 
   private setRefreshTokenCookie(res: Response, token: string) {
     res.cookie(JWT_REFRESH_CONFIG.cookieName, token, {
       httpOnly: true,
-      secure: true,
-      sameSite: 'strict',
+      // secure: true,
+      // sameSite: 'strict',
       maxAge: JWT_REFRESH_CONFIG.expiresIn,
     });
   }

@@ -3,14 +3,15 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { UsersService } from '../users/users.service';
-import { PasswordService } from './password.service';
-import { RegisterUserDto } from './dto/register-user.dto';
-import { ROLES } from 'src/configs/roles.config';
-import { TokenService } from './token.service';
-import { EmailService } from '../notification/email.service';
+
 import { AuthUser } from 'src/common/interfaces';
+import { EmailService } from '../notification/email.service';
+import { PasswordService } from './password.service';
+import { ROLES } from 'src/configs/roles.config';
+import { RegisterUserDto } from './dto/register-user.dto';
+import { TokenService } from './token.service';
 import { UpdatePasswordDto } from './dto/update-password.dto';
+import { UsersService } from '../users/users.service';
 
 @Injectable()
 export class AuthService {
@@ -24,13 +25,28 @@ export class AuthService {
   async updatePassword(
     user: AuthUser,
     updatePasswordDto: UpdatePasswordDto,
-  ): Promise<void> {
+    // timezone: string,
+  ) {
     const { currentPassword, newPassword } = updatePasswordDto;
 
     const userEntity = await this.usersService.findOne(user.id);
     if (!userEntity) {
       throw new UnauthorizedException('User not found');
     }
+
+    //TODO: ADD Field updatedAt for password update
+    // const { dayStart, dayEnd } = DateHelper.getZoneStartAndEndOfDay(
+    //   new Date(),
+    //   timezone,
+    // );
+    // const updatedAt = DateHelper.dayjs(
+    //   DateHelper.getZoneDate(userEntity.updatedAt, timezone),
+    // );
+    // if (updatedAt.isAfter(dayStart) && updatedAt.isBefore(dayEnd)) {
+    //   throw new BadRequestException(
+    //     'Password can be updated only once per day',
+    //   );
+    // }
 
     const isPasswordValid = await this.passwordService.comparePasswords(
       currentPassword,
@@ -43,6 +59,13 @@ export class AuthService {
     const hashedNewPassword =
       await this.passwordService.hashPassword(newPassword);
     await this.usersService.updatePassword(user.id, hashedNewPassword);
+
+    return this.issueTokens({
+      id: userEntity.id,
+      email: userEntity.email,
+      fullName: `${userEntity.firstName} ${userEntity.lastName}`,
+      role: userEntity.role,
+    });
   }
 
   async register(

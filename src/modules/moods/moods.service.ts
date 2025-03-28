@@ -4,7 +4,6 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { UpdateMoodDto } from './dto/update-mood.dto';
 import { UsersService } from '../users/users.service';
 import { Mood } from './entities/mood.entity';
 import { InjectModel } from '@nestjs/sequelize';

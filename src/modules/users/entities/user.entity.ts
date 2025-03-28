@@ -6,9 +6,9 @@ import {
   IsEmail,
   IsIn,
   Length,
+  Model,
   Table,
   UpdatedAt,
-  Model,
 } from 'sequelize-typescript';
 import {
   CreationOptional,
@@ -16,6 +16,7 @@ import {
   InferCreationAttributes,
 } from 'sequelize';
 import { ROLES, TRoles } from '../../../configs/roles.config';
+
 import { Mood } from 'src/modules/moods/entities/mood.entity';
 
 @Table({
