@@ -31,6 +31,12 @@ import { UsersModule } from './modules/users/users.module';
         TOKEN_EMAIL_SECRET: Joi.string().required(),
         EMAIL_USER: Joi.string().email().required(),
         EMAIL_PASS: Joi.string().required(),
+        SMTP_HOST: Joi.string().required(),
+        SMTP_PORT: Joi.number().required(),
+        SMTP_SECURE: Joi.boolean().required(),
+        SMTP_USER: Joi.string().required(),
+        SMTP_PASS: Joi.string().required(),
+        EMAIL_FROM: Joi.string().required(),
       }),
     }),
     SequelizeModule.forRootAsync({

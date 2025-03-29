@@ -1,19 +1,20 @@
 import * as nodemailer from 'nodemailer';
 
+import { ConfigService } from '@nestjs/config';
 import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class EmailService {
   private transporter;
 
-  constructor() {
-    //TODO: ADD AWS SES
+  constructor(private configService: ConfigService) {
     this.transporter = nodemailer.createTransport({
-      host: 'sandbox.smtp.mailtrap.io',
-      port: 587,
+      host: this.configService.get('SMTP_HOST'),
+      port: this.configService.get('SMTP_PORT'),
+      secure: this.configService.get('SMTP_SECURE'),
       auth: {
-        user: '08a0080869ec2a',
-        pass: '1a9ffe1d443d93',
+        user: this.configService.get('SMTP_USER'),
+        pass: this.configService.get('SMTP_PASS'),
       },
     });
   }
@@ -26,10 +27,9 @@ export class EmailService {
     const verificationLink = `${confirmUrl}?token=${token}`;
 
     await this.transporter.sendMail({
-      from: '"Test App" <test@example.com>',
+      from: this.configService.get('EMAIL_FROM'),
       to: email,
       subject: 'Please Confirm Your Email Address',
-      // text: `Перейдіть за посиланням, щоб підтвердити вашу пошту: ${verificationLink}`,
       html: `<h1>Welcome!</h1>
         <p>Thank you for signing up with MoodPhant. Please confirm your email address by clicking the link below:</p>
         <a href="${verificationLink}">Confirm Email</a>
@@ -41,7 +41,7 @@ export class EmailService {
 
   async sendOtpEmail(email: string, otp: string) {
     await this.transporter.sendMail({
-      from: '"MoodPhant" <no-reply@moodphant.app>',
+      from: this.configService.get('EMAIL_FROM'),
       to: email,
       subject: 'Your Password Reset Code',
       html: `<p>Your OTP code is <strong>${otp}</strong>. It is valid for 15 minutes.</p>
