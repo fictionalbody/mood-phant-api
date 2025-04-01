@@ -17,7 +17,9 @@ import {
 } from 'sequelize';
 import { ROLES, TRoles } from '../../../configs/roles.config';
 
+import { Emotion } from 'src/modules/emotions/entities/emotion.entity';
 import { Mood } from 'src/modules/moods/entities/mood.entity';
+import { Thought } from 'src/modules/thoughts/entities/thought.entity';
 
 @Table({
   timestamps: true,
@@ -70,4 +72,10 @@ export class User extends Model<
 
   @HasMany(() => Mood)
   declare moods: CreationOptional<Mood[]>;
+
+  @HasMany(() => Emotion)
+  declare emotions: CreationOptional<Emotion[]>;
+
+  @HasMany(() => Thought)
+  declare thoughts: CreationOptional<Thought[]>;
 }

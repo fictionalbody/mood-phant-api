@@ -139,8 +139,8 @@ export class AuthController {
   private setRefreshTokenCookie(res: Response, token: string) {
     res.cookie(JWT_REFRESH_CONFIG.cookieName, token, {
       httpOnly: true,
-      // secure: true,
-      // sameSite: 'strict',
+      secure: true,
+      sameSite: 'none',
       maxAge: JWT_REFRESH_CONFIG.expiresIn,
     });
   }

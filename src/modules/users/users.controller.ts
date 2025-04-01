@@ -27,13 +27,13 @@ export class UsersController {
     return this.usersService.create(createUserDto);
   }
 
-  @ApiOperation({ operationId: 'getUsers' })
-  @Roles(ROLES.ADMIN)
-  @Get()
-  //TODO: ADD types for pagination
-  findAll() {
-    return this.usersService.findAll();
-  }
+  // @ApiOperation({ operationId: 'getUsers' })
+  // @Roles(ROLES.ADMIN)
+  // @Get()
+  // //TODO: ADD types for pagination
+  // findAll() {
+  //   return this.usersService.findAll();
+  // }
 
   @ApiOperation({ operationId: 'getUserById' })
   @ResourceOwner()
@@ -49,10 +49,10 @@ export class UsersController {
     return this.usersService.update(id, updateUserDto);
   }
 
-  @ApiOperation({ operationId: 'deleteUserById' })
-  @ResourceOwner()
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.usersService.remove(id);
-  }
+  // @ApiOperation({ operationId: 'deleteUserById' })
+  // @ResourceOwner()
+  // @Delete(':id')
+  // remove(@Param('id') id: string) {
+  //   return this.usersService.remove(id);
+  // }
 }

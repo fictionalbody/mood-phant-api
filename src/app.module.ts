@@ -7,6 +7,8 @@ import { MiddlewareConsumer, Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { AppService } from './app.service';
 import { AuthModule } from './modules/auth/auth.module';
+import { DictionariesModule } from './modules/dictionaries/dictionaries.module';
+import { EmotionsModule } from './modules/emotions/emotions.module';
 import { MoodsModule } from './modules/moods/moods.module';
 import { OtpModule } from './modules/otp/otp.module';
 import { SequelizeModule } from '@nestjs/sequelize';
@@ -57,6 +59,8 @@ import { UsersModule } from './modules/users/users.module';
     MoodsModule,
     ThoughtsModule,
     OtpModule,
+    EmotionsModule,
+    DictionariesModule,
   ],
   // controllers: [AppController],
   providers: [

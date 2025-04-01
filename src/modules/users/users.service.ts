@@ -13,6 +13,35 @@ export class UsersService {
     private userModel: typeof User,
   ) {}
 
+  // async getUserDailyEntry(userId: string, date: Date) {
+  //   const start = dayjs(date).startOf('day').toDate();
+  //   const end = dayjs(date).endOf('day').toDate();
+
+  //   const user = await this.userModel.findByPk(userId, {
+  //     attributes: ['id', 'firstName'],
+  //     include: [
+  //       {
+  //         model: Mood,
+  //         where: { createdAt: { [Op.between]: [start, end] } },
+  //         required: false,
+  //       },
+  //       {
+  //         model: Emotion,
+  //         where: { createdAt: { [Op.between]: [start, end] } },
+  //         required: false,
+  //         include: [{ model: EmotionDict }],
+  //       },
+  //       {
+  //         model: Thought,
+  //         where: { createdAt: { [Op.between]: [start, end] } },
+  //         required: false,
+  //       },
+  //     ],
+  //   });
+
+  //   return user;
+  // }
+
   async create(createUserDto: CreateUserDto) {
     const existingUser = await this.userModel.findOne({
       where: { email: createUserDto.email },

@@ -1,0 +1,43 @@
+import { Controller, Get, Post, Body, Req, Query } from '@nestjs/common';
+import { EmotionsService } from './emotions.service';
+import { CreateEmotionDto } from './dto/create-emotion.dto';
+import {
+  ApiBearerAuth,
+  ApiExtraModels,
+  ApiOkResponse,
+  ApiOperation,
+} from '@nestjs/swagger';
+import { PaginatedQueryDto } from 'src/common/dto';
+import { HttpRequest } from 'src/common/interfaces';
+import { EmotionDto } from './dto/emotion.dto';
+import { EmotionFindAllDto } from './dto/find-all- emotions.dto';
+@ApiBearerAuth()
+@Controller('emotions')
+export class EmotionsController {
+  constructor(private readonly emotionsService: EmotionsService) {}
+
+  @ApiExtraModels(PaginatedQueryDto)
+  @ApiOperation({ operationId: 'createEmotions' })
+  @ApiOkResponse({ type: EmotionDto })
+  @Post()
+  create(
+    @Req() { user, timezone }: HttpRequest,
+    @Body() { emotions }: CreateEmotionDto,
+  ) {
+    return this.emotionsService.createMany({
+      userId: user.id,
+      timezone,
+      emotions,
+    });
+  }
+  @ApiExtraModels(PaginatedQueryDto)
+  @ApiOperation({ operationId: 'getAllEmotions' })
+  @ApiOkResponse({ type: EmotionFindAllDto })
+  @Get()
+  findAll(@Req() { user }: HttpRequest, @Query() query: PaginatedQueryDto) {
+    return this.emotionsService.findAllUserEmotions({
+      userId: user.id,
+      ...query,
+    });
+  }
+}
