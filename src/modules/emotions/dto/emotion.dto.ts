@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { DictionaryDto } from './dictionary.dto';
+import { DictionaryDto } from 'src/modules/dictionaries/dto';
 import { IsUUID } from 'class-validator';
 import { Type } from 'class-transformer';
 

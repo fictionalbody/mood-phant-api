@@ -37,13 +37,9 @@ export class MoodsController {
   @ApiOperation({ operationId: 'getAllMoods' })
   @ApiOkResponse({ type: MoodFindAllDto })
   @Get()
-  findAll(
-    @Req() { user, timezone }: HttpRequest,
-    @Query() query: PaginatedQueryDto,
-  ) {
+  findAll(@Req() { user }: HttpRequest, @Query() query: PaginatedQueryDto) {
     return this.moodsService.findAllUserMoods({
       userId: user.id,
-      timezone: timezone,
       ...query,
     });
   }

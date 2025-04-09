@@ -49,7 +49,7 @@ export class Thought extends Model<
   @Column({
     type: DataType.TEXT,
     allowNull: false,
-    validate: { len: [1, 1000] },
+    validate: { len: [1, 3000] },
   })
   declare content: string;
 

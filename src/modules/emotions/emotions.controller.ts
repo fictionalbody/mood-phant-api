@@ -10,7 +10,8 @@ import {
 import { PaginatedQueryDto } from 'src/common/dto';
 import { HttpRequest } from 'src/common/interfaces';
 import { EmotionDto } from './dto/emotion.dto';
-import { EmotionFindAllDto } from './dto/find-all- emotions.dto';
+import { EmotionFindAllDto } from './dto/find-all-emotions.dto';
+
 @ApiBearerAuth()
 @Controller('emotions')
 export class EmotionsController {
@@ -18,7 +19,7 @@ export class EmotionsController {
 
   @ApiExtraModels(PaginatedQueryDto)
   @ApiOperation({ operationId: 'createEmotions' })
-  @ApiOkResponse({ type: EmotionDto })
+  @ApiOkResponse({ type: [EmotionDto] })
   @Post()
   create(
     @Req() { user, timezone }: HttpRequest,

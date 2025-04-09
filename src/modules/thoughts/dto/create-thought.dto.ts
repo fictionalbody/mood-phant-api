@@ -1,6 +1,7 @@
+import { IsDate, MaxLength, MinLength } from 'class-validator';
+
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsDate, MaxLength, MinLength } from 'class-validator';
 
 export class CreateThoughtDto {
   @ApiProperty()
@@ -9,7 +10,7 @@ export class CreateThoughtDto {
   title: string;
 
   @ApiProperty()
-  @MaxLength(1000)
+  @MaxLength(3000)
   content: string;
 
   @ApiProperty({

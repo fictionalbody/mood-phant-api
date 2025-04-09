@@ -1,24 +1,29 @@
 import * as dayjs from 'dayjs';
 
-import { toZonedTime } from 'date-fns-tz';
+export type DateLike = Date | string | number | dayjs.Dayjs;
 
 type DateRangeValidationParams = {
-  date: Date;
-  minDate?: Date;
-  maxDate?: Date;
+  date: DateLike;
+  minDate?: DateLike;
+  maxDate?: DateLike;
 };
 
 export class DateHelper {
+  static getZoneDate = (date: DateLike, timezone: string) =>
+    dayjs(date).tz(timezone);
+
+  static getZoneStartAndEndOfDay(date: DateLike, timezone: string) {
+    const zoned = dayjs(date).tz(timezone);
+    return {
+      dayStart: zoned.startOf('day').toDate(),
+      dayEnd: zoned.endOf('day').toDate(),
+    };
+  }
+
   static getStartAndEndOfDay = (date: Date) => ({
     dayStart: dayjs(date).startOf('day').toDate(),
     dayEnd: dayjs(date).endOf('day').toDate(),
   });
-  static getZoneStartAndEndOfDay = (date: Date, timezone: string) => {
-    return this.getStartAndEndOfDay(this.getZoneDate(date, timezone));
-  };
-  static getZoneDate = (date: Date, timezone: string) => {
-    return toZonedTime(date, timezone);
-  };
 
   static getDateRangeViolationReason = ({
     date,
@@ -38,5 +43,5 @@ export class DateHelper {
     return null;
   };
 
-  static dayjs = (date?: Date) => dayjs(date);
+  static dayjs = (date?: DateLike) => dayjs(date);
 }

@@ -1,4 +1,7 @@
 import * as cookieParser from 'cookie-parser';
+import * as dayjs from 'dayjs';
+import * as timezone from 'dayjs/plugin/timezone';
+import * as utc from 'dayjs/plugin/utc';
 
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
@@ -7,6 +10,8 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { initSeeds } from './seeds';
 
+dayjs.extend(utc);
+dayjs.extend(timezone);
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 

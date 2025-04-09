@@ -35,7 +35,7 @@ export class AuthService {
     }
 
     //TODO: ADD Field updatedAt for password update
-    // const { dayStart, dayEnd } = DateHelper.getZoneStartAndEndOfDay(
+    // const { dayStart, dayEnd } = DateHelper.????(
     //   new Date(),
     //   timezone,
     // );

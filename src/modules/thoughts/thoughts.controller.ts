@@ -5,7 +5,6 @@ import {
   Body,
   Patch,
   Param,
-  Delete,
   Req,
   Query,
 } from '@nestjs/common';
@@ -57,13 +56,14 @@ export class ThoughtsController {
   @ApiOkResponse({ type: ThoughtDto })
   @Patch(':id')
   update(
-    @Req() { user }: HttpRequest,
+    @Req() { user, timezone }: HttpRequest,
     @Param('id') id: string,
     @Body() updateThoughtDto: UpdateThoughtDto,
   ) {
     return this.thoughtsService.update({
       userId: user.id,
       id,
+      timezone,
       ...updateThoughtDto,
     });
   }

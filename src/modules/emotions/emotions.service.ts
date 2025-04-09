@@ -7,6 +7,7 @@ import { EmotionDict } from './entities/emotion-dict.entity';
 import { plainToInstance } from 'class-transformer';
 import { Op } from 'sequelize';
 import { EmotionDto } from './dto/emotion.dto';
+import { EmotionFindAllParams } from './interfaces';
 
 @Injectable()
 export class EmotionsService {
@@ -28,7 +29,7 @@ export class EmotionsService {
     }
 
     const { dayStart, dayEnd } = DateHelper.getZoneStartAndEndOfDay(
-      new Date(),
+      DateHelper.dayjs(),
       timezone,
     );
 
@@ -56,15 +57,7 @@ export class EmotionsService {
     sortOrder = 'DESC',
     from,
     to,
-  }: {
-    userId: string;
-    page?: number;
-    pageSize?: number;
-    sortBy?: string;
-    sortOrder?: 'ASC' | 'DESC';
-    from?: Date;
-    to?: Date;
-  }) {
+  }: EmotionFindAllParams) {
     const violationReason = QueryHelper.getDateRangeViolationReason(from, to);
     if (violationReason) {
       throw new BadRequestException(violationReason);
@@ -99,20 +92,3 @@ export class EmotionsService {
     return this.emotionDictModel.findAll();
   }
 }
-
-// create(createEmotionDto: CreateEmotionDto) {
-//   return 'This action adds a new emotion';
-// }
-
-// findOne(id: number) {
-//   return `This action returns a #${id} emotion`;
-// }
-
-// update(id: number, updateEmotionDto: UpdateEmotionDto) {
-//   return `This action updates a #${id} emotion`;
-// }
-
-// remove(id: number) {
-//   return `This action removes a #${id} emotion`;
-// }
-// }

@@ -15,7 +15,6 @@ import {
   ThoughtFindAllParams,
   ThoughtUpdParams,
 } from './interfaces';
-import * as dayjs from 'dayjs';
 import { Op } from 'sequelize';
 
 const MAX_PAST_DAYS_FOR_APPEARED_AT = 7;
@@ -27,12 +26,12 @@ export class ThoughtsService {
   ) {}
   async create(thought: ThoughtCreateParams) {
     const today = DateHelper.getZoneDate(
-      dayjs().startOf('day').toDate(),
+      DateHelper.dayjs(),
       thought.timezone,
-    );
-    const minDate = dayjs(today)
-      .subtract(MAX_PAST_DAYS_FOR_APPEARED_AT, 'day')
-      .toDate();
+    ).startOf('day');
+    const minDate = today
+      .clone()
+      .subtract(MAX_PAST_DAYS_FOR_APPEARED_AT, 'day');
 
     const violationReason = DateHelper.getDateRangeViolationReason({
       date: thought.appearedAt,
@@ -43,8 +42,10 @@ export class ThoughtsService {
     if (violationReason) {
       throw new BadRequestException(violationReason);
     }
-    const { dayStart, dayEnd } = DateHelper.getStartAndEndOfDay(
+
+    const { dayStart, dayEnd } = DateHelper.getZoneStartAndEndOfDay(
       thought.appearedAt,
+      thought.timezone,
     );
 
     const existThoughts = await this.thoughtModel.count({
@@ -56,7 +57,7 @@ export class ThoughtsService {
       },
     });
 
-    if (!!existThoughts) {
+    if (existThoughts > 0) {
       throw new ConflictException(
         'A record has already been created for this date.',
       );
@@ -111,13 +112,20 @@ export class ThoughtsService {
       userId: updatedData.userId,
     });
 
+    if (!existingThought) {
+      throw new NotFoundException('Thought not found');
+    }
+
     let otherThought = null;
 
     if (appearedAt) {
-      const today = dayjs().startOf('day').toDate();
-      const minDate = dayjs(today)
-        .subtract(MAX_PAST_DAYS_FOR_APPEARED_AT, 'day')
-        .toDate();
+      const today = DateHelper.getZoneDate(
+        new Date(),
+        updatedData.timezone,
+      ).startOf('day');
+      const minDate = today
+        .clone()
+        .subtract(MAX_PAST_DAYS_FOR_APPEARED_AT, 'day');
 
       const violationReason = DateHelper.getDateRangeViolationReason({
         date: appearedAt,
@@ -129,7 +137,10 @@ export class ThoughtsService {
         throw new BadRequestException(violationReason);
       }
 
-      const { dayStart, dayEnd } = DateHelper.getStartAndEndOfDay(appearedAt);
+      const { dayStart, dayEnd } = DateHelper.getZoneStartAndEndOfDay(
+        appearedAt,
+        updatedData.timezone,
+      );
 
       otherThought = await this.thoughtModel.findOne({
         where: {

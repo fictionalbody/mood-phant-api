@@ -29,7 +29,7 @@ export class MoodsService {
     }
 
     const { dayStart, dayEnd } = DateHelper.getZoneStartAndEndOfDay(
-      new Date(),
+      DateHelper.dayjs(),
       mood.timezone,
     );
 

@@ -15,6 +15,7 @@ import { SequelizeModule } from '@nestjs/sequelize';
 import { ThoughtsModule } from './modules/thoughts/thoughts.module';
 import { TimezoneMiddleware } from './common/middleware';
 import { UsersModule } from './modules/users/users.module';
+import { FeelingsModule } from './modules/feelings/feelings.module';
 
 @Module({
   imports: [
@@ -61,6 +62,7 @@ import { UsersModule } from './modules/users/users.module';
     OtpModule,
     EmotionsModule,
     DictionariesModule,
+    FeelingsModule,
   ],
   // controllers: [AppController],
   providers: [
