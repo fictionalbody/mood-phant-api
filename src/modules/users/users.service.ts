@@ -5,6 +5,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { QueryHelper } from 'src/common/utils/query-helper.util';
 import { SortingOrder } from 'src/common/interfaces/sort.interface';
+import { CreateUserParams } from './interfaces';
 
 @Injectable()
 export class UsersService {
@@ -42,7 +43,7 @@ export class UsersService {
   //   return user;
   // }
 
-  async create(createUserDto: CreateUserDto) {
+  async createUser(createUserDto: CreateUserParams) {
     const existingUser = await this.userModel.findOne({
       where: { email: createUserDto.email },
     });

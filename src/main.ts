@@ -7,8 +7,10 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 import { AppModule } from './app.module';
 import { NestFactory } from '@nestjs/core';
+import { Sequelize } from 'sequelize-typescript';
 import { ValidationPipe } from '@nestjs/common';
 import { initSeeds } from './seeds';
+import { runMigrations } from './migration-runner';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -53,6 +55,9 @@ async function bootstrap() {
       persistAuthorization: true,
     },
   });
+
+  const sequelize = app.get(Sequelize);
+  await runMigrations(sequelize);
 
   await initSeeds();
   await app.listen(process.env.PORT ?? 3000);

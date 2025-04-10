@@ -9,13 +9,13 @@ import { AppService } from './app.service';
 import { AuthModule } from './modules/auth/auth.module';
 import { DictionariesModule } from './modules/dictionaries/dictionaries.module';
 import { EmotionsModule } from './modules/emotions/emotions.module';
+import { FeelingsModule } from './modules/feelings/feelings.module';
 import { MoodsModule } from './modules/moods/moods.module';
 import { OtpModule } from './modules/otp/otp.module';
 import { SequelizeModule } from '@nestjs/sequelize';
 import { ThoughtsModule } from './modules/thoughts/thoughts.module';
 import { TimezoneMiddleware } from './common/middleware';
 import { UsersModule } from './modules/users/users.module';
-import { FeelingsModule } from './modules/feelings/feelings.module';
 
 @Module({
   imports: [
@@ -40,6 +40,8 @@ import { FeelingsModule } from './modules/feelings/feelings.module';
         SMTP_USER: Joi.string().required(),
         SMTP_PASS: Joi.string().required(),
         EMAIL_FROM: Joi.string().required(),
+        OATH_GOOGLE_CLIENT_ID: Joi.string().required(),
+        OAUTH_GOOGLE_CLIENT_SECRET: Joi.string().required(),
       }),
     }),
     SequelizeModule.forRootAsync({

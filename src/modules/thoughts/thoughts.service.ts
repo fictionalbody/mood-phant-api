@@ -18,6 +18,7 @@ import {
 import { Op } from 'sequelize';
 
 const MAX_PAST_DAYS_FOR_APPEARED_AT = 7;
+
 @Injectable()
 export class ThoughtsService {
   constructor(
@@ -25,10 +26,7 @@ export class ThoughtsService {
     private thoughtModel: typeof Thought,
   ) {}
   async create(thought: ThoughtCreateParams) {
-    const today = DateHelper.getZoneDate(
-      DateHelper.dayjs(),
-      thought.timezone,
-    ).startOf('day');
+    const today = DateHelper.getZoneDate(DateHelper.dayjs(), thought.timezone);
     const minDate = today
       .clone()
       .subtract(MAX_PAST_DAYS_FOR_APPEARED_AT, 'day');

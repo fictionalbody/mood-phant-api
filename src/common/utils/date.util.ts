@@ -32,7 +32,7 @@ export class DateHelper {
   }: DateRangeValidationParams): string | null => {
     const target = dayjs(date).startOf('day');
 
-    if (maxDate && target.isAfter(dayjs(maxDate).startOf('day'))) {
+    if (maxDate && target.isAfter(dayjs(maxDate).endOf('day'))) {
       return `Date must not be after ${dayjs(maxDate).format('YYYY-MM-DD')}`;
     }
 

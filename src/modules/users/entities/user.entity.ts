@@ -1,3 +1,4 @@
+import { AUTH_PROVIDERS, AuthProvider } from 'src/common/constants';
 import {
   Column,
   CreatedAt,
@@ -63,6 +64,17 @@ export class User extends Model<
 
   @Column({ type: DataType.STRING })
   declare refreshToken: CreationOptional<string>;
+
+  @IsIn([Object.values(AUTH_PROVIDERS)])
+  @Column({
+    type: DataType.STRING,
+    allowNull: false,
+    defaultValue: AUTH_PROVIDERS.LOCAL,
+  })
+  declare provider: AuthProvider;
+
+  @Column({ type: DataType.STRING, allowNull: true })
+  declare providerId: string | null;
 
   @CreatedAt
   declare createdAt: CreationOptional<Date>;

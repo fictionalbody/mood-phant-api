@@ -42,7 +42,7 @@ export class MoodsService {
       },
     });
 
-    if (!!existMoods)
+    if (existMoods)
       throw new ConflictException('A record has already been created today.');
 
     return this.moodModel.create(mood);

@@ -6,7 +6,6 @@ import { OtpService } from './otp.service';
 import { PasswordService } from '../auth/password.service';
 import { SequelizeModule } from '@nestjs/sequelize';
 import { UsersModule } from '../users/users.module';
-import { UsersService } from '../users/users.service';
 
 @Module({
   imports: [SequelizeModule.forFeature([Otp]), UsersModule],

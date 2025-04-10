@@ -1,7 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { CreateThoughtDto } from './create-thought.dto';
-import { IsDate, IsUUID, MaxLength, MinLength } from 'class-validator';
-import { Type } from 'class-transformer';
+import { IsUUID } from 'class-validator';
 
 export class ThoughtDto extends CreateThoughtDto {
   @ApiProperty()

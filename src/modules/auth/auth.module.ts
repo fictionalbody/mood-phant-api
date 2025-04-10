@@ -1,13 +1,14 @@
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { GoogleStrategy, JwtStrategy, LocalStrategy } from './strategies';
 
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JWT_CONFIG } from 'src/configs/jwt.config';
 import { JwtModule } from '@nestjs/jwt';
-import { JwtStrategy } from './strategies/jwt.strategy';
-import { LocalStrategy } from './strategies/local.strategy';
 import { Module } from '@nestjs/common';
 import { NotificationModule } from '../notification/notification.module';
+import { OAuthController } from './oauth.controller';
+import { OAuthService } from './oauth.service';
 import { PassportModule } from '@nestjs/passport';
 import { PasswordService } from './password.service';
 import { TokenService } from './token.service';
@@ -29,13 +30,15 @@ import { UsersModule } from '../users/users.module';
     UsersModule,
     NotificationModule,
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, OAuthController],
   providers: [
     AuthService,
     PasswordService,
     TokenService,
     JwtStrategy,
     LocalStrategy,
+    GoogleStrategy,
+    OAuthService,
   ],
   exports: [JwtModule],
 })

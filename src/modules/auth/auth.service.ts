@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 
+import { AUTH_PROVIDERS } from 'src/common/constants';
 import { AuthUser } from 'src/common/interfaces';
 import { EmailService } from '../notification/email.service';
 import { PasswordService } from './password.service';
@@ -80,12 +81,13 @@ export class AuthService {
       registerUser.password,
     );
 
-    const user = await this.usersService.create({
+    const user = await this.usersService.createUser({
       email: registerUser.email,
       firstName: registerUser.firstName,
       lastName: registerUser.lastName,
       password: hashedPassword,
       role: ROLES.GUEST,
+      provider: AUTH_PROVIDERS.LOCAL,
     });
 
     const verificationToken = this.tokenService.generateVerificationToken(
