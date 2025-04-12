@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
+import { OAuthUser } from './interfaces';
+import { ROLES } from 'src/configs';
 import { TokenService } from './token.service';
 import { UsersService } from '../users/users.service';
 
@@ -7,29 +8,37 @@ import { UsersService } from '../users/users.service';
 export class OAuthService {
   constructor(
     private readonly usersService: UsersService,
-    private readonly jwtService: JwtService,
     private readonly tokenService: TokenService,
   ) {}
 
-  async validateOAuthLogin(
-    profile: any,
-  ): Promise<{ access_token: string; refresh_token: string }> {
-    // let user = await this.usersService.findByEmail(profile.email);
+  async validateOAuthUser(oauthUser: OAuthUser) {
+    let user = await this.usersService.findByEmail(oauthUser.email);
 
-    // if (!user) {
-    //   user = await this.usersService.createFromOAuth(profile);
-    // }
+    if (!user) {
+      user = await this.usersService.createUser({
+        email: oauthUser.email,
+        firstName: oauthUser.firstName,
+        lastName: oauthUser.lastName,
+        provider: oauthUser.provider,
+        providerId: oauthUser.providerId,
+        role: ROLES.USER,
+      });
+    }
 
-    // const tokens = this.tokenService.generateTokens({
-    //   email: user.email,
-    //   fullName: `${user.firstName} ${user.lastName}`,
-    //   sub: user.id,
-    //   role: user.role,
-    // });
+    const tokens = this.tokenService.generateTokens({
+      email: user.email,
+      fullName: `${user.firstName} ${user.lastName}`,
+      sub: user.id,
+      role: user.role,
+      provider: user.provider,
+      providerId: user.providerId,
+    });
 
-    // const hashedRefreshToken = await this.tokenService.hashRefreshToken(tokens.refresh_token);
-    // await this.usersService.updateRefreshToken(user.id, hashedRefreshToken);
+    const hashedRefreshToken = await this.tokenService.hashRefreshToken(
+      tokens.refresh_token,
+    );
+    await this.usersService.updateRefreshToken(user.id, hashedRefreshToken);
 
-    return profile;
+    return tokens;
   }
 }

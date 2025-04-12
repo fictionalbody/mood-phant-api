@@ -91,7 +91,7 @@ export class AuthController {
     res.clearCookie(JWT_REFRESH_CONFIG.cookieName, {
       httpOnly: true,
       secure: true,
-      sameSite: 'strict',
+      sameSite: 'none',
     });
     return res.json({ message: 'Logged out successfully' });
   }

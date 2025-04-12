@@ -1,16 +1,13 @@
-import { Strategy, VerifyCallback } from 'passport-google-oauth20';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Profile, Strategy, VerifyCallback } from 'passport-google-oauth20';
 
+import { AUTH_PROVIDERS } from 'src/common/constants';
 import { ConfigService } from '@nestjs/config';
-import { Injectable } from '@nestjs/common';
+import { OAuthUser } from '../interfaces';
 import { PassportStrategy } from '@nestjs/passport';
 
-export const getGoogleCallbackUrl = () => {
-  const host = process.env.HOST || 'localhost';
-  const port = process.env.PORT || '3000';
-  const protocol = process.env.PROTOCOL || 'http';
-
-  return `${protocol}://${host}:${port}/api/v1.0/auth/oauth/google/callback`;
-};
+export const getGoogleCallbackUrl = () =>
+  process.env.API_PUBLIC_URL + '/auth/oauth/google/callback';
 
 @Injectable()
 export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
@@ -24,26 +21,25 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
   }
 
   async validate(
-    accessToken: string,
-    refreshToken: string,
-    profile: any,
+    _accessToken: string,
+    _refreshToken: string,
+    profile: Profile,
     done: VerifyCallback,
   ): Promise<any> {
-    const { name, emails, photos, id } = profile;
+    const { name, emails, id } = profile;
 
-    console.log('--------------------------');
-    console.log(profile);
-    console.log(accessToken);
-    console.log(refreshToken);
-    console.log('--------------------------');
+    const emailObj = emails?.[0];
 
-    const user = {
-      email: emails[0].value,
-      firstName: name.givenName,
-      lastName: name.familyName,
-      picture: photos[0].value,
-      provider: 'google',
-      googleId: id,
+    if (!emailObj?.value || !emailObj.verified) {
+      return done(new UnauthorizedException('Email is not verified'));
+    }
+
+    const user: OAuthUser = {
+      email: emailObj.value,
+      firstName: name?.givenName || 'Unknown',
+      lastName: name?.familyName || 'User',
+      provider: AUTH_PROVIDERS.GOOGLE,
+      providerId: id,
     };
     done(null, user);
   }

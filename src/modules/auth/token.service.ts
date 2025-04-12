@@ -1,9 +1,12 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
-import { EMAIL_VERIFICATION } from 'src/configs/email-verif.config';
+
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JWT_CONFIG, JWT_REFRESH_CONFIG } from 'src/configs/jwt.config';
+
+import { ConfigService } from '@nestjs/config';
+import { EMAIL_VERIFICATION } from 'src/configs/email-verif.config';
+import { JwtPayload } from './interfaces';
+import { JwtService } from '@nestjs/jwt';
 
 @Injectable()
 export class TokenService {
@@ -12,7 +15,7 @@ export class TokenService {
     private configService: ConfigService,
   ) {}
 
-  generateTokens(payload: Record<string, any>) {
+  generateTokens(payload: JwtPayload) {
     const access_token = this.jwtService.sign(payload, {
       secret: this.configService.get('JWT_ACCESS_SECRET'),
       expiresIn: JWT_CONFIG.expiresIn,

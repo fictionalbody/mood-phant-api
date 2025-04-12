@@ -48,6 +48,15 @@ export class AuthService {
     //     'Password can be updated only once per day',
     //   );
     // }
+    if (userEntity.provider !== AUTH_PROVIDERS.LOCAL) {
+      throw new BadRequestException(
+        'Password update is allowed only for local users',
+      );
+    }
+
+    if (!userEntity.password) {
+      throw new BadRequestException('User has no password set');
+    }
 
     const isPasswordValid = await this.passwordService.comparePasswords(
       currentPassword,
@@ -66,6 +75,8 @@ export class AuthService {
       email: userEntity.email,
       fullName: `${userEntity.firstName} ${userEntity.lastName}`,
       role: userEntity.role,
+      provider: userEntity.provider,
+      providerId: userEntity.providerId,
     });
   }
 
@@ -104,6 +115,8 @@ export class AuthService {
       email: user.email,
       fullName: `${user.firstName} ${user.lastName}`,
       role: user.role,
+      provider: user.provider,
+      providerId: user.providerId,
     });
   }
 
@@ -112,7 +125,9 @@ export class AuthService {
     password: string,
   ): Promise<AuthUser | null> {
     const user = await this.usersService.findByEmail(email);
-    if (!user) return null;
+    if (!user || user.provider !== AUTH_PROVIDERS.LOCAL || !user.password) {
+      return null;
+    }
 
     const isPasswordValid = await this.passwordService.comparePasswords(
       password,
@@ -125,6 +140,8 @@ export class AuthService {
       fullName: `${user.firstName} ${user.lastName}`,
       email: user.email,
       role: user.role,
+      provider: user.provider,
+      providerId: user.providerId,
     };
   }
   async login(
@@ -159,8 +176,11 @@ export class AuthService {
 
     const tokens = this.tokenService.generateTokens({
       email: user.email,
+      fullName: `${user.firstName} ${user.lastName}`,
       sub: user.id,
       role: user.role,
+      provider: user.provider,
+      providerId: user.providerId,
     });
     const hashedRefreshToken = await this.tokenService.hashRefreshToken(
       tokens.refresh_token,
@@ -176,6 +196,8 @@ export class AuthService {
       fullName: user.fullName,
       sub: user.id,
       role: user.role,
+      provider: user.provider,
+      providerId: user.providerId,
     });
 
     const hashedRefreshToken = await this.tokenService.hashRefreshToken(
@@ -201,6 +223,8 @@ export class AuthService {
       fullName: `${user.firstName} ${user.lastName}`,
       email: user.email,
       role: user.role,
+      provider: user.provider,
+      providerId: user.providerId,
     });
   }
 }

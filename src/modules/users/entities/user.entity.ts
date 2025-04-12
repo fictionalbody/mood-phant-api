@@ -55,8 +55,8 @@ export class User extends Model<
   declare lastName: string;
 
   @Length({ min: 8 })
-  @Column({ allowNull: false, type: DataType.STRING })
-  declare password: string;
+  @Column({ allowNull: true, type: DataType.STRING })
+  declare password?: string;
 
   @IsEmail
   @Column({ allowNull: false, type: DataType.STRING })
@@ -74,7 +74,7 @@ export class User extends Model<
   declare provider: AuthProvider;
 
   @Column({ type: DataType.STRING, allowNull: true })
-  declare providerId: string | null;
+  declare providerId?: string;
 
   @CreatedAt
   declare createdAt: CreationOptional<Date>;

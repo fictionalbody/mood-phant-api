@@ -42,6 +42,9 @@ import { UsersModule } from './modules/users/users.module';
         EMAIL_FROM: Joi.string().required(),
         OATH_GOOGLE_CLIENT_ID: Joi.string().required(),
         OAUTH_GOOGLE_CLIENT_SECRET: Joi.string().required(),
+        API_PUBLIC_URL: Joi.string().required(),
+        FRONTEND_ORIGINS: Joi.string().required(),
+        ALLOWED_REDIRECT_URIS: Joi.string().required(),
       }),
     }),
     SequelizeModule.forRootAsync({
