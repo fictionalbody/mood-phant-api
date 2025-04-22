@@ -121,13 +121,9 @@ export class ThoughtsService {
         new Date(),
         updatedData.timezone,
       ).startOf('day');
-      const minDate = today
-        .clone()
-        .subtract(MAX_PAST_DAYS_FOR_APPEARED_AT, 'day');
 
       const violationReason = DateHelper.getDateRangeViolationReason({
         date: appearedAt,
-        minDate,
         maxDate: today,
       });
 

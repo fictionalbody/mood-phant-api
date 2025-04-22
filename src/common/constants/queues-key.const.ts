@@ -1,0 +1,3 @@
+export const QUEUES_KEY = {
+  PUSH_NOTIFICATION_DAILY: 'PUSH_NOTIFICATION_DAILY',
+} as const;

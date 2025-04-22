@@ -7,11 +7,14 @@ import { MiddlewareConsumer, Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { AppService } from './app.service';
 import { AuthModule } from './modules/auth/auth.module';
+import { BullModule } from '@nestjs/bullmq';
 import { DictionariesModule } from './modules/dictionaries/dictionaries.module';
 import { EmotionsModule } from './modules/emotions/emotions.module';
 import { FeelingsModule } from './modules/feelings/feelings.module';
 import { MoodsModule } from './modules/moods/moods.module';
+import { NotificationModule } from './modules/notification/notification.module';
 import { OtpModule } from './modules/otp/otp.module';
+import { ScheduleModule } from '@nestjs/schedule';
 import { SequelizeModule } from '@nestjs/sequelize';
 import { ThoughtsModule } from './modules/thoughts/thoughts.module';
 import { TimezoneMiddleware } from './common/middleware';
@@ -45,6 +48,11 @@ import { UsersModule } from './modules/users/users.module';
         API_PUBLIC_URL: Joi.string().required(),
         FRONTEND_ORIGINS: Joi.string().required(),
         ALLOWED_REDIRECT_URIS: Joi.string().required(),
+        VAPID_PUBLIC_KEY: Joi.string().required(),
+        VAPID_PRIVATE_KEY: Joi.string().required(),
+        REDIS_HOST: Joi.string().required(),
+        REDIS_PORT: Joi.number().required(),
+        REDIS_PASSWORD: Joi.string().required(),
       }),
     }),
     SequelizeModule.forRootAsync({
@@ -60,6 +68,18 @@ import { UsersModule } from './modules/users/users.module';
       }),
       inject: [ConfigService],
     }),
+    BullModule.forRootAsync({
+      imports: [ConfigModule],
+      useFactory: async (configService: ConfigService) => ({
+        connection: {
+          host: configService.get('REDIS_HOST'),
+          port: configService.get('REDIS_PORT'),
+          password: configService.get('REDIS_PASSWORD'),
+        },
+      }),
+      inject: [ConfigService],
+    }),
+    ScheduleModule.forRoot(),
     UsersModule,
     AuthModule,
     MoodsModule,
@@ -68,6 +88,7 @@ import { UsersModule } from './modules/users/users.module';
     EmotionsModule,
     DictionariesModule,
     FeelingsModule,
+    NotificationModule,
   ],
   // controllers: [AppController],
   providers: [

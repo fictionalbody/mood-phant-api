@@ -1,13 +1,14 @@
 import {
-  Injectable,
+  BadRequestException,
   CanActivate,
   ExecutionContext,
   ForbiddenException,
-  BadRequestException,
+  Injectable,
 } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
+
 import { AUTH_METADATA } from '../constants/auth-metadata.const';
 import { HttpRequest } from '../interfaces/http-request.interface';
+import { Reflector } from '@nestjs/core';
 import { ResourceOwnerMetadata } from '../interfaces';
 
 @Injectable()
@@ -36,9 +37,6 @@ export class OwnershipGuard implements CanActivate {
     if (ownerMetadata.source) {
       resourceId = request[ownerMetadata.source]?.[ownerMetadata.key];
     }
-
-    console.log('resourceId', JSON.stringify(resourceId, null, 2));
-    console.log('user.id', JSON.stringify(user.id, null, 2));
     if (!resourceId) {
       throw new BadRequestException(
         // `Missing required resource ID: ${ownerMetadata}`,

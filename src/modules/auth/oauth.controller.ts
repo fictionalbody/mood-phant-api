@@ -69,6 +69,7 @@ export class OAuthController {
     description:
       'Handles the OAuth callback from Google, issues access and refresh tokens, stores refresh token in a cookie, and redirects the user back to the frontend.',
   })
+  @Public()
   @ApiResponse({
     status: 302,
     description: 'Redirects to frontend with access token',

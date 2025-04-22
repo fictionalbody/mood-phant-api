@@ -7,7 +7,7 @@ import { OAuthUser } from '../interfaces';
 import { PassportStrategy } from '@nestjs/passport';
 
 export const getGoogleCallbackUrl = () =>
-  process.env.API_PUBLIC_URL + '/auth/oauth/google/callback';
+  process.env.API_PUBLIC_URL + 'api/v1.0/auth/oauth/google/callback';
 
 @Injectable()
 export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
