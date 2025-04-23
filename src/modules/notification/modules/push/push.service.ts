@@ -151,7 +151,9 @@ export class PushService {
     }
   }
 
-  @Cron('0 10 * * *')
+  @Cron('0 10 * * *', {
+    name: 'dayly-push-notification',
+  })
   async sendDailyNotificationsAt10UTC(): Promise<void> {
     const payload = {
       title: 'Daily Reminder',
