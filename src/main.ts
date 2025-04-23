@@ -14,9 +14,9 @@ import { runMigrations } from './migration-runner';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-
   const origins = process.env.FRONTEND_ORIGINS?.split(',') ?? [];
 
   app.enableCors({

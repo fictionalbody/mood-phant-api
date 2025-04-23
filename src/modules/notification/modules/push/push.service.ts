@@ -8,7 +8,6 @@ import { AddSubscriptionParams, SendNotificationParams } from './interfaces';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { QUEUES_KEY } from 'src/common/constants';
-import pLimit from 'p-limit';
 import { Cron } from '@nestjs/schedule';
 
 @Injectable()
@@ -72,7 +71,6 @@ export class PushService {
   ): Promise<void> {
     const batchSize = 100;
     const concurrencyLimit = 10;
-    const limit = pLimit(concurrencyLimit);
     let offset = 0;
     let totalProcessed = 0;
 
@@ -88,30 +86,27 @@ export class PushService {
         break;
       }
 
-      const tasks = subscriptions.map((subscription) =>
-        limit(async () => {
-          try {
-            await this.pushQueue.add(queueKey, {
-              subscription,
-              payload,
-            });
-          } catch (error) {
-            console.error(
-              `Failed to enqueue notification for subscription ${subscription.id}: ${error.message}`,
-            );
-          }
-        }),
-      );
+      for (let i = 0; i < subscriptions.length; i += concurrencyLimit) {
+        const chunk = subscriptions.slice(i, i + concurrencyLimit);
 
-      const results = await Promise.allSettled(tasks);
-
-      const failedTasks = results.filter(
-        (result) => result.status === 'rejected',
-      );
-      if (failedTasks.length > 0) {
-        console.warn(
-          `${failedTasks.length} tasks failed in this batch. Check logs for details.`,
+        const results = await Promise.allSettled(
+          chunk.map((subscription) =>
+            this.pushQueue
+              .add(queueKey, { subscription, payload })
+              .catch((error) => {
+                console.error(
+                  `Failed to enqueue notification for subscription ${subscription.id}: ${error.message}`,
+                );
+              }),
+          ),
         );
+
+        const failedTasks = results.filter((r) => r.status === 'rejected');
+        if (failedTasks.length > 0) {
+          console.warn(
+            `${failedTasks.length} tasks failed in this chunk. Check logs for details.`,
+          );
+        }
       }
 
       totalProcessed += subscriptions.length;
