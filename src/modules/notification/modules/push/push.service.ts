@@ -10,7 +10,6 @@ import { Queue } from 'bullmq';
 import { QUEUES_KEY } from 'src/common/constants';
 import pLimit from 'p-limit';
 import { Cron } from '@nestjs/schedule';
-import { title } from 'process';
 
 @Injectable()
 export class PushService {
