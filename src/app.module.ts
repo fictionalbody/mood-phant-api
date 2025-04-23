@@ -71,6 +71,7 @@ import { UsersModule } from './modules/users/users.module';
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({
         connection: {
+          family: 0,
           url: configService.get('REDIS_URL'),
           host: configService.get('REDIS_HOST'),
           port: configService.get('REDIS_PORT'),
