@@ -35,8 +35,6 @@ import { UsersModule } from './modules/users/users.module';
         DB_PASSWORD: Joi.string().required(),
         DB_NAME: Joi.string().required(),
         TOKEN_EMAIL_SECRET: Joi.string().required(),
-        EMAIL_USER: Joi.string().email().required(),
-        EMAIL_PASS: Joi.string().required(),
         SMTP_HOST: Joi.string().required(),
         SMTP_PORT: Joi.number().required(),
         SMTP_SECURE: Joi.boolean().required(),
@@ -53,6 +51,7 @@ import { UsersModule } from './modules/users/users.module';
         REDIS_HOST: Joi.string().required(),
         REDIS_PORT: Joi.number().required(),
         REDIS_PASSWORD: Joi.string().required(),
+        REDIS_URL: Joi.string().required(),
       }),
     }),
     SequelizeModule.forRootAsync({
@@ -72,6 +71,7 @@ import { UsersModule } from './modules/users/users.module';
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({
         connection: {
+          url: configService.get('REDIS_URL'),
           host: configService.get('REDIS_HOST'),
           port: configService.get('REDIS_PORT'),
           password: configService.get('REDIS_PASSWORD'),
