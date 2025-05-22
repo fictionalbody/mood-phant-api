@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Req, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Req, Query, Put } from '@nestjs/common';
 import { EmotionsService } from './emotions.service';
 import { CreateEmotionDto } from './dto/create-emotion.dto';
 import {
@@ -31,6 +31,21 @@ export class EmotionsController {
       emotions,
     });
   }
+
+  @ApiOperation({ operationId: 'updateEmotions' })
+  @ApiOkResponse({ type: [EmotionDto] })
+  @Put()
+  updateAll(
+    @Req() { user, timezone }: HttpRequest,
+    @Body() { emotions }: CreateEmotionDto,
+  ) {
+    return this.emotionsService.updateMany({
+      userId: user.id,
+      timezone,
+      emotions,
+    });
+  }
+
   @ApiExtraModels(PaginatedQueryDto)
   @ApiOperation({ operationId: 'getAllEmotions' })
   @ApiOkResponse({ type: EmotionFindAllDto })

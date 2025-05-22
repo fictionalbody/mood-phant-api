@@ -20,6 +20,7 @@ import { ThoughtDto, ThoughtListDto, UpdateThoughtDto } from './dto';
 import { HttpRequest } from 'src/common/interfaces';
 import { PaginatedQueryDto } from 'src/common/dto';
 import { ApiTimezoneHeader } from 'src/common/decorators';
+import { DateHelper } from 'src/common/utils';
 
 @ApiTimezoneHeader()
 @ApiBearerAuth()
@@ -36,6 +37,7 @@ export class ThoughtsController {
   ) {
     return this.thoughtsService.create({
       ...createThoughtDto,
+      appearedAt: DateHelper.dayjs().toDate(),
       userId: user.id,
       timezone,
     });

@@ -19,6 +19,7 @@ import {
 import { ROLES, TRoles } from '../../../configs/roles.config';
 
 import { Emotion } from 'src/modules/emotions/entities/emotion.entity';
+import { Feeling } from 'src/modules/feelings/entities';
 import { Mood } from 'src/modules/moods/entities/mood.entity';
 import { Thought } from 'src/modules/thoughts/entities/thought.entity';
 
@@ -87,6 +88,9 @@ export class User extends Model<
 
   @HasMany(() => Emotion)
   declare emotions: CreationOptional<Emotion[]>;
+
+  @HasMany(() => Feeling)
+  declare feelings: CreationOptional<Feeling[]>;
 
   @HasMany(() => Thought)
   declare thoughts: CreationOptional<Thought[]>;

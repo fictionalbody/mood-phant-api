@@ -57,7 +57,11 @@ export class MoodsService {
     from,
     to,
   }: MoodFindAllParams): Promise<MoodFindAllDto> {
-    const violationReason = QueryHelper.getDateRangeViolationReason(from, to);
+    const violationReason = QueryHelper.getDateRangeViolationReason(
+      from,
+      to,
+      60,
+    );
     if (violationReason) {
       throw new BadRequestException(violationReason);
     }

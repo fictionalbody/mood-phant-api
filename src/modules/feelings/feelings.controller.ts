@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Req, Get, Query } from '@nestjs/common';
+import { Controller, Post, Body, Req, Get, Query, Put } from '@nestjs/common';
 import { FeelingsService } from './feelings.service';
 import {
   ApiBearerAuth,
@@ -25,6 +25,20 @@ export class FeelingsController {
     @Body() { feelings }: CreateFeelingsDto,
   ) {
     return this.feelingsService.createMany({
+      userId: user.id,
+      timezone,
+      feelings,
+    });
+  }
+
+  @ApiOperation({ operationId: 'updateFeelings' })
+  @ApiOkResponse({ type: [FeelingDto] })
+  @Put()
+  updateAll(
+    @Req() { user, timezone }: HttpRequest,
+    @Body() { feelings }: CreateFeelingsDto,
+  ) {
+    return this.feelingsService.updateMany({
       userId: user.id,
       timezone,
       feelings,

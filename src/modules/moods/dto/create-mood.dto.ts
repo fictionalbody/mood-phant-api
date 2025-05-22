@@ -4,7 +4,7 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateMoodDto {
   @Min(1)
-  @Max(10)
+  @Max(5)
   @ApiProperty()
   rating: number;
 }

@@ -1,10 +1,17 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { User } from './entities/user.entity';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { QueryHelper } from 'src/common/utils/query-helper.util';
 import { SortingOrder } from 'src/common/interfaces/sort.interface';
 import { CreateUserParams } from './interfaces';
+import { Mood } from '../moods/entities/mood.entity';
+import { Emotion } from '../emotions/entities/emotion.entity';
+import { Feeling } from '../feelings/entities';
 
 @Injectable()
 export class UsersService {
@@ -12,35 +19,49 @@ export class UsersService {
     @InjectModel(User)
     private userModel: typeof User,
   ) {}
+  async getUserWithEntitiesByPeriod(userId: string, from?: Date, to?: Date) {
+    const violationReason = QueryHelper.getDateRangeViolationReason(
+      from,
+      to,
+      31,
+    );
 
-  // async getUserDailyEntry(userId: string, date: Date) {
-  //   const start = dayjs(date).startOf('day').toDate();
-  //   const end = dayjs(date).endOf('day').toDate();
+    if (violationReason) {
+      throw new BadRequestException(violationReason);
+    }
 
-  //   const user = await this.userModel.findByPk(userId, {
-  //     attributes: ['id', 'firstName'],
-  //     include: [
-  //       {
-  //         model: Mood,
-  //         where: { createdAt: { [Op.between]: [start, end] } },
-  //         required: false,
-  //       },
-  //       {
-  //         model: Emotion,
-  //         where: { createdAt: { [Op.between]: [start, end] } },
-  //         required: false,
-  //         include: [{ model: EmotionDict }],
-  //       },
-  //       {
-  //         model: Thought,
-  //         where: { createdAt: { [Op.between]: [start, end] } },
-  //         required: false,
-  //       },
-  //     ],
-  //   });
+    const createdAt = QueryHelper.getDateRange(from, to);
+    const order = ['createdAt', 'DESC'] as const;
 
-  //   return user;
-  // }
+    return this.userModel.findByPk(userId, {
+      attributes: ['id', 'firstName', 'lastName', 'role', 'email'],
+      order: [
+        [{ model: Mood, as: 'moods' }, ...order],
+        [{ model: Emotion, as: 'emotions' }, ...order],
+        [{ model: Feeling, as: 'feelings' }, ...order],
+      ],
+      include: [
+        {
+          model: Mood,
+          as: 'moods',
+          where: createdAt && { createdAt },
+          required: false,
+        },
+        {
+          model: Emotion,
+          as: 'emotions',
+          where: createdAt && { createdAt },
+          required: false,
+        },
+        {
+          model: Feeling,
+          as: 'feelings',
+          where: createdAt && { createdAt },
+          required: false,
+        },
+      ],
+    });
+  }
 
   async createUser(createUserDto: CreateUserParams) {
     const existingUser = await this.userModel.findOne({
@@ -79,7 +100,10 @@ export class UsersService {
   }
 
   findOne(id: string) {
-    return this.userModel.findOne({ where: { id } });
+    return this.userModel.findOne({
+      where: { id },
+      attributes: ['id', 'firstName', 'lastName', 'role', 'email'],
+    });
   }
 
   async findByEmail(email: string): Promise<User | null> {

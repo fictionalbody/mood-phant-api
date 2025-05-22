@@ -10,4 +10,7 @@ export class ThoughtDto extends CreateThoughtDto {
   @ApiProperty()
   @IsUUID()
   userId: string;
+
+  @ApiProperty()
+  createdAt: Date;
 }

@@ -24,29 +24,68 @@ export class EmotionsService {
     emotions: string[];
     timezone: string;
   }) {
-    if (emotions.length > 3) {
-      throw new BadRequestException('Maximum 3 emotions allowed');
-    }
+    const uniqueEmotionsSet = new Set(emotions);
 
     const { dayStart, dayEnd } = DateHelper.getZoneStartAndEndOfDay(
       DateHelper.dayjs(),
       timezone,
     );
 
-    const existingCount = await this.emotionModel.count({
+    const existing = await this.emotionModel.findAll({
+      where: {
+        userId,
+        emotionId: { [Op.in]: Array.from(uniqueEmotionsSet) },
+        createdAt: { [Op.between]: [dayStart, dayEnd] },
+      },
+      attributes: ['emotionId'],
+      raw: true,
+    });
+
+    for (const e of existing) {
+      uniqueEmotionsSet.delete(e.emotionId);
+    }
+
+    if (uniqueEmotionsSet.size === 0) {
+      throw new BadRequestException('All emotions already exist for today');
+    }
+
+    const payload = Array.from(uniqueEmotionsSet).map((emotionId) => ({
+      userId,
+      emotionId,
+    }));
+    return this.emotionModel.bulkCreate(payload);
+  }
+  async updateMany({
+    userId,
+    emotions,
+    timezone,
+  }: {
+    userId: string;
+    emotions: string[];
+    timezone: string;
+  }) {
+    const uniqueEmotions = Array.from(new Set(emotions));
+
+    const { dayStart, dayEnd } = DateHelper.getZoneStartAndEndOfDay(
+      DateHelper.dayjs(),
+      timezone,
+    );
+
+    await this.emotionModel.destroy({
       where: {
         userId,
         createdAt: { [Op.between]: [dayStart, dayEnd] },
       },
     });
 
-    if (existingCount + emotions.length > 3) {
-      throw new BadRequestException(
-        'You can only have up to 3 emotions per day',
-      );
+    if (uniqueEmotions.length === 0) {
+      return [];
     }
 
-    const payload = emotions.map((emotionId) => ({ userId, emotionId }));
+    const payload = uniqueEmotions.map((emotionId) => ({
+      userId,
+      emotionId,
+    }));
     return this.emotionModel.bulkCreate(payload);
   }
   async findAllUserEmotions({

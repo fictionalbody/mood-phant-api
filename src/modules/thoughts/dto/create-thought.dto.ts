@@ -13,11 +13,11 @@ export class CreateThoughtDto {
   @MaxLength(3000)
   content: string;
 
-  @ApiProperty({
-    description:
-      'date in ISO format (e.g. 2025-03-22T00:00:00.000Z) and short (e.g. 2025-03-22) formats.',
-  })
-  @Type(() => Date)
-  @IsDate()
-  appearedAt: Date;
+  // @ApiProperty({
+  //   description:
+  //     'date in ISO format (e.g. 2025-03-22T00:00:00.000Z) and short (e.g. 2025-03-22) formats.',
+  // })
+  // @Type(() => Date)
+  // @IsDate()
+  // appearedAt: Date;
 }

@@ -22,29 +22,69 @@ export class FeelingsService {
     feelings: string[];
     timezone: string;
   }) {
-    if (feelings.length > 3) {
-      throw new BadRequestException('Maximum 3 emotions allowed');
-    }
+    const uniqueFeelingsSet = new Set(feelings);
 
     const { dayStart, dayEnd } = DateHelper.getZoneStartAndEndOfDay(
       DateHelper.dayjs(),
       timezone,
     );
 
-    const existingCount = await this.feelingModel.count({
+    const existing = await this.feelingModel.findAll({
+      where: {
+        userId,
+        feelingId: { [Op.in]: Array.from(uniqueFeelingsSet) },
+        createdAt: { [Op.between]: [dayStart, dayEnd] },
+      },
+      attributes: ['feelingId'],
+      raw: true,
+    });
+
+    for (const e of existing) {
+      uniqueFeelingsSet.delete(e.feelingId);
+    }
+
+    if (uniqueFeelingsSet.size === 0) {
+      throw new BadRequestException('All feelings already exist for today');
+    }
+
+    const payload = Array.from(uniqueFeelingsSet).map((feelingId) => ({
+      userId,
+      feelingId,
+    }));
+    return this.feelingModel.bulkCreate(payload);
+  }
+
+  async updateMany({
+    userId,
+    feelings,
+    timezone,
+  }: {
+    userId: string;
+    feelings: string[];
+    timezone: string;
+  }) {
+    const uniqueFeelings = Array.from(new Set(feelings));
+
+    const { dayStart, dayEnd } = DateHelper.getZoneStartAndEndOfDay(
+      DateHelper.dayjs(),
+      timezone,
+    );
+
+    await this.feelingModel.destroy({
       where: {
         userId,
         createdAt: { [Op.between]: [dayStart, dayEnd] },
       },
     });
 
-    if (existingCount + feelings.length > 3) {
-      throw new BadRequestException(
-        'You can only have up to 3 emotions per day',
-      );
+    if (uniqueFeelings.length === 0) {
+      return [];
     }
 
-    const payload = feelings.map((feelingId) => ({ userId, feelingId }));
+    const payload = uniqueFeelings.map((feelingId) => ({
+      userId,
+      feelingId,
+    }));
     return this.feelingModel.bulkCreate(payload);
   }
 
