@@ -3,14 +3,14 @@ import { OtpService } from './otp.service';
 import { CreateOtpDto } from './dto/create-otp.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { ApiOperation } from '@nestjs/swagger';
-import { Public } from 'src/common/decorators';
+import { Public, SkipUserThrottle } from 'src/common/decorators';
 
+@SkipUserThrottle()
 @Controller('auth/otp')
 export class OtpController {
   constructor(private readonly otpService: OtpService) {}
 
   @Public()
-  // @ApiOkResponse({ type: RefreshResponseDto })
   @ApiOperation({ operationId: 'createOtp' })
   @Post()
   async createOtp(@Body() dto: CreateOtpDto) {
@@ -19,7 +19,6 @@ export class OtpController {
   }
 
   @Public()
-  // @ApiOkResponse({ type: RefreshResponseDto })
   @ApiOperation({ operationId: 'resetPassword' })
   @Post('reset-password')
   async resetPasswordVerifyDto(@Body() dto: VerifyOtpDto) {

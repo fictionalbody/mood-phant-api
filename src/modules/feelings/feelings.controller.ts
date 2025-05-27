@@ -22,12 +22,13 @@ export class FeelingsController {
   @Post()
   create(
     @Req() { user, timezone }: HttpRequest,
-    @Body() { feelings }: CreateFeelingsDto,
+    @Body() { feelings, createdAt }: CreateFeelingsDto,
   ) {
     return this.feelingsService.createMany({
       userId: user.id,
       timezone,
       feelings,
+      createdAt,
     });
   }
 
@@ -36,12 +37,13 @@ export class FeelingsController {
   @Put()
   updateAll(
     @Req() { user, timezone }: HttpRequest,
-    @Body() { feelings }: CreateFeelingsDto,
+    @Body() { feelings, createdAt }: CreateFeelingsDto,
   ) {
     return this.feelingsService.updateMany({
       userId: user.id,
       timezone,
       feelings,
+      createdAt,
     });
   }
   @ApiExtraModels(PaginatedQueryDto)

@@ -29,7 +29,7 @@ export class MoodsService {
     }
 
     const { dayStart, dayEnd } = DateHelper.getZoneStartAndEndOfDay(
-      DateHelper.dayjs(),
+      DateHelper.dayjs(mood.createdAt),
       mood.timezone,
     );
 
@@ -60,7 +60,7 @@ export class MoodsService {
     const violationReason = QueryHelper.getDateRangeViolationReason(
       from,
       to,
-      60,
+      31,
     );
     if (violationReason) {
       throw new BadRequestException(violationReason);

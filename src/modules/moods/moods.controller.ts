@@ -29,6 +29,7 @@ export class MoodsController {
     return this.moodsService.create({
       rating: createMoodDto.rating,
       userId: user.id,
+      createdAt: createMoodDto.createdAt,
       timezone,
     });
   }

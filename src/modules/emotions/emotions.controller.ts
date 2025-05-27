@@ -23,12 +23,13 @@ export class EmotionsController {
   @Post()
   create(
     @Req() { user, timezone }: HttpRequest,
-    @Body() { emotions }: CreateEmotionDto,
+    @Body() { emotions, createdAt }: CreateEmotionDto,
   ) {
     return this.emotionsService.createMany({
       userId: user.id,
       timezone,
       emotions,
+      createdAt,
     });
   }
 
@@ -37,12 +38,13 @@ export class EmotionsController {
   @Put()
   updateAll(
     @Req() { user, timezone }: HttpRequest,
-    @Body() { emotions }: CreateEmotionDto,
+    @Body() { emotions, createdAt }: CreateEmotionDto,
   ) {
     return this.emotionsService.updateMany({
       userId: user.id,
       timezone,
       emotions,
+      createdAt,
     });
   }
 

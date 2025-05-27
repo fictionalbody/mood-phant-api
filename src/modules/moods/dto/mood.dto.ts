@@ -1,5 +1,6 @@
-import { ApiProperty } from '@nestjs/swagger';
 import { IsUUID, Max, Min } from 'class-validator';
+
+import { ApiProperty } from '@nestjs/swagger';
 
 export class MoodDto {
   @ApiProperty()

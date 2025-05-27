@@ -1,6 +1,6 @@
 import { Body, Controller, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
-import { Public, Roles } from 'src/common/decorators';
+import { Public, Roles, SkipUserThrottle } from 'src/common/decorators';
 import { PushService } from './push.service';
 import { PushSubscriptionDto } from './dto';
 import { ROLES } from 'src/configs';
@@ -9,6 +9,7 @@ import { ROLES } from 'src/configs';
 export class PushController {
   constructor(private readonly pushService: PushService) {}
 
+  @SkipUserThrottle()
   @Public()
   @ApiOperation({ operationId: 'pushSubscribe' })
   @Post('subscribe')

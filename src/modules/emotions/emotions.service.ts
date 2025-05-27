@@ -19,18 +19,19 @@ export class EmotionsService {
     userId,
     emotions,
     timezone,
+    createdAt,
   }: {
     userId: string;
     emotions: string[];
     timezone: string;
+    createdAt: Date;
   }) {
     const uniqueEmotionsSet = new Set(emotions);
 
     const { dayStart, dayEnd } = DateHelper.getZoneStartAndEndOfDay(
-      DateHelper.dayjs(),
+      DateHelper.dayjs(createdAt),
       timezone,
     );
-
     const existing = await this.emotionModel.findAll({
       where: {
         userId,
@@ -52,6 +53,7 @@ export class EmotionsService {
     const payload = Array.from(uniqueEmotionsSet).map((emotionId) => ({
       userId,
       emotionId,
+      createdAt,
     }));
     return this.emotionModel.bulkCreate(payload);
   }
@@ -59,15 +61,17 @@ export class EmotionsService {
     userId,
     emotions,
     timezone,
+    createdAt,
   }: {
     userId: string;
     emotions: string[];
     timezone: string;
+    createdAt: Date;
   }) {
     const uniqueEmotions = Array.from(new Set(emotions));
 
     const { dayStart, dayEnd } = DateHelper.getZoneStartAndEndOfDay(
-      DateHelper.dayjs(),
+      DateHelper.dayjs(createdAt),
       timezone,
     );
 
@@ -85,6 +89,7 @@ export class EmotionsService {
     const payload = uniqueEmotions.map((emotionId) => ({
       userId,
       emotionId,
+      createdAt,
     }));
     return this.emotionModel.bulkCreate(payload);
   }

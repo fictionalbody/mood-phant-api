@@ -1,7 +1,12 @@
 import * as Joi from 'joi';
 
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { JwtAuthGuard, OwnershipGuard, RolesGuard } from './common/guards';
+import {
+  JwtAuthGuard,
+  OwnershipGuard,
+  RolesGuard,
+  UserThrottlerGuard,
+} from './common/guards';
 import { MiddlewareConsumer, Module } from '@nestjs/common';
 
 import { APP_GUARD } from '@nestjs/core';
@@ -17,6 +22,7 @@ import { OtpModule } from './modules/otp/otp.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { SequelizeModule } from '@nestjs/sequelize';
 import { ThoughtsModule } from './modules/thoughts/thoughts.module';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { TimezoneMiddleware } from './common/middleware';
 import { UsersModule } from './modules/users/users.module';
 
@@ -81,6 +87,14 @@ import { UsersModule } from './modules/users/users.module';
       inject: [ConfigService],
     }),
     ScheduleModule.forRoot(),
+    ThrottlerModule.forRoot({
+      throttlers: [
+        {
+          ttl: 60000,
+          limit: 15,
+        },
+      ],
+    }),
     UsersModule,
     AuthModule,
     MoodsModule,
@@ -99,12 +113,18 @@ import { UsersModule } from './modules/users/users.module';
     },
     {
       provide: APP_GUARD,
+      useClass: UserThrottlerGuard,
+    },
+
+    {
+      provide: APP_GUARD,
       useClass: RolesGuard,
     },
     {
       provide: APP_GUARD,
       useClass: OwnershipGuard,
     },
+
     AppService,
   ],
 })

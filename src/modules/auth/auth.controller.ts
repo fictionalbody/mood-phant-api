@@ -26,6 +26,7 @@ import {
   ApiTimezoneHeader,
   Public,
   ResourceOwner,
+  SkipUserThrottle,
 } from 'src/common/decorators';
 import { LoginUserDto } from './dto/login-user.dto';
 import { AuthResponseDto } from './dto/auth-response.dto';
@@ -38,6 +39,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Public()
+  @SkipUserThrottle()
   @ApiOperation({ operationId: 'register' })
   @ApiOkResponse({ type: AuthResponseDto })
   @Post('register')
@@ -52,6 +54,7 @@ export class AuthController {
 
   @ApiOperation({ operationId: 'login' })
   @Public()
+  @SkipUserThrottle()
   @UseGuards(LocalAuthGuard)
   @ApiOkResponse({ type: AuthResponseDto })
   @Post('login')
@@ -71,6 +74,7 @@ export class AuthController {
   @ApiOperation({ operationId: 'refreshToken' })
   @ApiOkResponse({ type: RefreshResponseDto })
   @Public()
+  @SkipUserThrottle()
   @Post('refresh')
   async refresh(@Req() req: Request, @Res() res: Response) {
     const refreshToken = req.cookies.refresh_token;
@@ -101,6 +105,7 @@ export class AuthController {
     schema: { type: 'object', properties: { token: { type: 'string' } } },
   })
   @Public()
+  @SkipUserThrottle()
   @ApiOkResponse({ type: AuthResponseDto })
   @Post('verify-email')
   async verifyEmail(@Res() res: Response, @Body('token') token: string) {

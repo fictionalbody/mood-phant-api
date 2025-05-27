@@ -11,12 +11,13 @@ import { AuthGuard } from '@nestjs/passport';
 import { Response } from 'express';
 import { OAuthService } from './oauth.service';
 import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { Public } from 'src/common/decorators';
+import { Public, SkipUserThrottle } from 'src/common/decorators';
 import { OAuthRequest } from './interfaces';
 import { ConfigService } from '@nestjs/config';
 import { JWT_REFRESH_CONFIG, OAUTH_CONFIG } from 'src/configs';
 
 @ApiTags('OAuth')
+@SkipUserThrottle()
 @Controller('auth/oauth')
 export class OAuthController {
   constructor(
@@ -63,7 +64,6 @@ export class OAuthController {
   @Get('google')
   async googleLogin() {}
 
-  @Public()
   @ApiOperation({
     summary: 'Google OAuth Callback',
     description:

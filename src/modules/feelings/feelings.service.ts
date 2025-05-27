@@ -17,15 +17,17 @@ export class FeelingsService {
     userId,
     feelings,
     timezone,
+    createdAt,
   }: {
     userId: string;
     feelings: string[];
     timezone: string;
+    createdAt: Date;
   }) {
     const uniqueFeelingsSet = new Set(feelings);
 
     const { dayStart, dayEnd } = DateHelper.getZoneStartAndEndOfDay(
-      DateHelper.dayjs(),
+      DateHelper.dayjs(createdAt),
       timezone,
     );
 
@@ -50,6 +52,7 @@ export class FeelingsService {
     const payload = Array.from(uniqueFeelingsSet).map((feelingId) => ({
       userId,
       feelingId,
+      createdAt,
     }));
     return this.feelingModel.bulkCreate(payload);
   }
@@ -58,15 +61,17 @@ export class FeelingsService {
     userId,
     feelings,
     timezone,
+    createdAt,
   }: {
     userId: string;
     feelings: string[];
     timezone: string;
+    createdAt: Date;
   }) {
     const uniqueFeelings = Array.from(new Set(feelings));
 
     const { dayStart, dayEnd } = DateHelper.getZoneStartAndEndOfDay(
-      DateHelper.dayjs(),
+      DateHelper.dayjs(createdAt),
       timezone,
     );
 
@@ -84,6 +89,7 @@ export class FeelingsService {
     const payload = uniqueFeelings.map((feelingId) => ({
       userId,
       feelingId,
+      createdAt,
     }));
     return this.feelingModel.bulkCreate(payload);
   }
