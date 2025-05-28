@@ -33,7 +33,6 @@ export class UserThrottlerGuard extends ThrottlerGuard {
     if (!user?.id) {
       throw new UnauthorizedException('User ID is required for throttling.');
     }
-    console.log('TRACKER:', req.user.id);
     return user.id;
   }
 

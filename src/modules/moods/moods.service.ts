@@ -13,6 +13,7 @@ import { MoodCreateParams, MoodFindAllParams } from './interfaces';
 import { MoodFindAllDto } from './dto/find-all-mood.dto';
 import { plainToInstance } from 'class-transformer';
 import { MoodDto } from './dto/mood.dto';
+import { MoodUpdateParams } from './interfaces/mood-update-params.interfaces';
 
 @Injectable()
 export class MoodsService {
@@ -101,11 +102,16 @@ export class MoodsService {
     return mood;
   }
 
-  // update(id: number, updateMoodDto: UpdateMoodDto) {
-  //   return `This action updates a #${id} mood`;
-  // }
+  async updateById({ id, userId, rating }: MoodUpdateParams) {
+    const mood = await this.moodModel.findOne({
+      where: { id, userId },
+    });
+    if (!mood) {
+      throw new NotFoundException('Mood is not found');
+    }
+    mood.rating = rating;
+    await mood.save();
 
-  // remove(id: number) {
-  //   return `This action removes a #${id} mood`;
-  // }
+    return mood;
+  }
 }

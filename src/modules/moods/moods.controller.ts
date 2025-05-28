@@ -1,4 +1,13 @@
-import { Controller, Get, Post, Body, Param, Req, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Req,
+  Query,
+  Patch,
+} from '@nestjs/common';
 import { MoodsService } from './moods.service';
 import { CreateMoodDto } from './dto/create-mood.dto';
 import {
@@ -12,6 +21,7 @@ import { HttpRequest } from 'src/common/interfaces';
 import { PaginatedQueryDto } from 'src/common/dto';
 import { MoodFindAllDto } from './dto/find-all-mood.dto';
 import { ApiTimezoneHeader } from 'src/common/decorators';
+import { UpdateMoodDto } from './dto/update-mood.dto';
 
 @ApiTimezoneHeader()
 @ApiBearerAuth()
@@ -52,11 +62,19 @@ export class MoodsController {
     return this.moodsService.findUserMoodById(user.id, id);
   }
 
-  // @ResourceOwner()
-  // @Patch(':id')
-  // update(@Param('id') id: string, @Body() updateMoodDto: UpdateMoodDto) {
-  //   return this.moodsService.update(+id, updateMoodDto);
-  // }
+  @ApiOperation({ operationId: 'updMoodById' })
+  @Patch(':id')
+  update(
+    @Req() { user: { id: userId } }: HttpRequest,
+    @Param('id') id: string,
+    @Body() { rating }: UpdateMoodDto,
+  ) {
+    return this.moodsService.updateById({
+      id,
+      userId,
+      rating,
+    });
+  }
 
   // @ResourceOwner()
   // @Delete(':id')
