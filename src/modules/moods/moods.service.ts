@@ -15,6 +15,8 @@ import { plainToInstance } from 'class-transformer';
 import { MoodDto } from './dto/mood.dto';
 import { MoodUpdateParams } from './interfaces/mood-update-params.interfaces';
 
+const MAX_AVAILABLE_DAYS_MOOD = 62;
+
 @Injectable()
 export class MoodsService {
   constructor(
@@ -61,7 +63,7 @@ export class MoodsService {
     const violationReason = QueryHelper.getDateRangeViolationReason(
       from,
       to,
-      31,
+      MAX_AVAILABLE_DAYS_MOOD,
     );
     if (violationReason) {
       throw new BadRequestException(violationReason);

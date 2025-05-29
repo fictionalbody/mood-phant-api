@@ -11,7 +11,7 @@ export class CreateThoughtDto {
 
   @IsDate()
   @Type(() => Date)
-  @IsNotOlderThanDays(31)
+  @IsNotOlderThanDays(62)
   @ApiProperty({
     description:
       'date in ISO format (e.g. 2025-03-22T00:00:00.000Z) and short (e.g. 2025-03-22) formats.',

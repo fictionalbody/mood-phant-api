@@ -55,7 +55,11 @@ export class ThoughtsService {
     from,
     to,
   }: ThoughtFindAllParams) {
-    const violationReason = QueryHelper.getDateRangeViolationReason(from, to);
+    const violationReason = QueryHelper.getDateRangeViolationReason(
+      from,
+      to,
+      62,
+    );
     if (violationReason) {
       throw new BadRequestException(violationReason);
     }

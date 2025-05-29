@@ -102,7 +102,11 @@ export class EmotionsService {
     from,
     to,
   }: EmotionFindAllParams) {
-    const violationReason = QueryHelper.getDateRangeViolationReason(from, to);
+    const violationReason = QueryHelper.getDateRangeViolationReason(
+      from,
+      to,
+      62,
+    );
     if (violationReason) {
       throw new BadRequestException(violationReason);
     }

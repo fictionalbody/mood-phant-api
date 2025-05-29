@@ -12,7 +12,7 @@ export class CreateFeelingsDto {
 
   @IsDate()
   @Type(() => Date)
-  @IsNotOlderThanDays(31)
+  @IsNotOlderThanDays(62)
   @ApiProperty()
   createdAt: Date;
 }
