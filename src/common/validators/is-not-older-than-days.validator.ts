@@ -5,7 +5,6 @@ import {
 } from 'class-validator';
 
 import { DateHelper } from '../utils';
-import dayjs from 'dayjs';
 
 export function IsNotOlderThanDays(
   days: number,

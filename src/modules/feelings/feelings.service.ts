@@ -1,17 +1,19 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { DateHelper, QueryHelper } from 'src/common/utils';
 import { InjectModel } from '@nestjs/sequelize';
 import { Feeling, FeelingDict } from './entities';
-import { Op, WhereOptions } from 'sequelize';
+import { Op, WhereOptions, QueryTypes } from 'sequelize';
 import { FeelingFindAllParams } from './interfaces';
 import { plainToInstance } from 'class-transformer';
-import { FeelingDto } from './dto';
+import { BestWorstFeelingDto, FeelingDto } from './dto';
+import { Sequelize } from 'sequelize-typescript';
 
 @Injectable()
 export class FeelingsService {
   constructor(
     @InjectModel(Feeling) private feelingModel: typeof Feeling,
     @InjectModel(FeelingDict) private feelingDictModel: typeof FeelingDict,
+    private sequelize: Sequelize,
   ) {}
   async createMany({
     userId,
@@ -141,4 +143,78 @@ export class FeelingsService {
   async getFeelingsDict() {
     return this.feelingDictModel.findAll();
   }
+
+  async getBestWorstUserFeelings({
+    userId,
+    from,
+    to,
+  }: {
+    userId: string;
+    from?: Date;
+    to?: Date;
+  }) {
+    let where = `f."userId" = :userId`;
+    const replacements: any = { userId };
+
+    if (from) {
+      where += ` AND f."createdAt" >= :from`;
+      replacements.from = from;
+    }
+    if (to) {
+      where += ` AND f."createdAt" <= :to`;
+      replacements.to = to;
+    }
+
+    const sql = `
+      (
+        SELECT
+          f."id", f."createdAt", f."feelingId", fd."name", fd."score", 'worst' as type
+        FROM "feelings" f
+        JOIN "feelings_dict" fd ON f."feelingId" = fd."id"
+        WHERE ${where}
+        ORDER BY fd."score" ASC
+        LIMIT 1
+      )
+      UNION ALL
+      (
+        SELECT
+          f."id", f."createdAt", f."feelingId", fd."name", fd."score", 'best' as type
+        FROM "feelings" f
+        JOIN "feelings_dict" fd ON f."feelingId" = fd."id"
+        WHERE ${where}
+        ORDER BY fd."score" DESC
+        LIMIT 1
+      )
+    `;
+    const result = await this.sequelize.query<RawBestWorstFeeling>(sql, {
+      replacements,
+      type: QueryTypes.SELECT,
+    });
+    if (!result || !result.length) return null;
+
+    const bestWorstFeelings = result.reduce(
+      (acc, f) => {
+        acc[f.type] = plainToInstance(BestWorstFeelingDto, {
+          id: f.id,
+          feelingId: f.feelingId,
+          name: f.name,
+          score: f.score,
+          date: f.createdAt,
+        });
+        return acc;
+      },
+      {} as Record<'worst' | 'best', BestWorstFeelingDto>,
+    );
+    if (bestWorstFeelings.worst.id === bestWorstFeelings.best.id) return null;
+    return bestWorstFeelings;
+  }
 }
+
+type RawBestWorstFeeling = {
+  id: string;
+  createdAt: string;
+  feelingId: string;
+  name: string;
+  score: number;
+  type: 'worst' | 'best';
+};

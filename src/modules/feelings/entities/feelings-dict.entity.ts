@@ -20,4 +20,7 @@ export class FeelingDict extends Model<
 
   @Column({ type: DataType.STRING, allowNull: false, unique: true })
   declare name: string;
+
+  @Column({ type: DataType.INTEGER, allowNull: false, defaultValue: 0 })
+  declare score: number;
 }

@@ -60,15 +60,6 @@ export class MoodsService {
     from,
     to,
   }: MoodFindAllParams): Promise<MoodFindAllDto> {
-    const violationReason = QueryHelper.getDateRangeViolationReason(
-      from,
-      to,
-      MAX_AVAILABLE_DAYS_MOOD,
-    );
-    if (violationReason) {
-      throw new BadRequestException(violationReason);
-    }
-
     const { limit, offset } = QueryHelper.getPagination(page, pageSize);
     const order = QueryHelper.getSorting({ sortBy, sortOrder });
     const createdAt = QueryHelper.getDateRange(from, to);

@@ -8,6 +8,7 @@ import { plainToInstance } from 'class-transformer';
 import { Op } from 'sequelize';
 import { EmotionDto } from './dto/emotion.dto';
 import { EmotionFindAllParams } from './interfaces';
+import { FrequentEmotionDto } from './dto';
 
 @Injectable()
 export class EmotionsService {
@@ -138,5 +139,46 @@ export class EmotionsService {
   }
   async getEmotionsDict() {
     return this.emotionDictModel.findAll();
+  }
+  async getFrequentUserEmotions({
+    userId,
+    from,
+    to,
+    limit = 3,
+  }: {
+    userId: string;
+    from?: Date;
+    to?: Date;
+    limit?: number;
+  }) {
+    if (!this.emotionModel.sequelize) {
+      throw new Error('Sequelize instance not found on emotionModel!');
+    }
+    const createdAt = QueryHelper.getDateRange(from, to);
+    const results = await this.emotionModel.findAll({
+      where: { userId, ...(createdAt ? { createdAt } : {}) },
+      attributes: [
+        'emotionId',
+        [this.emotionModel.sequelize.fn('COUNT', 'emotionId'), 'count'],
+      ],
+      group: ['emotionId', 'emotion_dict.id'],
+      order: [[this.emotionModel.sequelize.literal('count'), 'DESC']],
+      limit,
+      include: [
+        {
+          model: this.emotionDictModel,
+          required: true,
+        },
+      ],
+      raw: true,
+      nest: true,
+    });
+    const dtos = results.map((row: any) => ({
+      emotionId: row.emotionId,
+      name: row.emotion_dict.name,
+      count: Number(row.count),
+    }));
+
+    return plainToInstance(FrequentEmotionDto, dtos);
   }
 }

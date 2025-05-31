@@ -22,6 +22,7 @@ import { PaginatedQueryDto } from 'src/common/dto';
 import { MoodFindAllDto } from './dto/find-all-mood.dto';
 import { ApiTimezoneHeader } from 'src/common/decorators';
 import { UpdateMoodDto } from './dto/update-mood.dto';
+import { FindAllMoodQuery } from './dto/find-all-mood-query.dto';
 
 @ApiTimezoneHeader()
 @ApiBearerAuth()
@@ -44,11 +45,11 @@ export class MoodsController {
     });
   }
 
-  @ApiExtraModels(PaginatedQueryDto)
+  @ApiExtraModels(FindAllMoodQuery)
   @ApiOperation({ operationId: 'getAllMoods' })
   @ApiOkResponse({ type: MoodFindAllDto })
   @Get()
-  findAll(@Req() { user }: HttpRequest, @Query() query: PaginatedQueryDto) {
+  findAll(@Req() { user }: HttpRequest, @Query() query: FindAllMoodQuery) {
     return this.moodsService.findAllUserMoods({
       userId: user.id,
       ...query,
