@@ -25,7 +25,6 @@ import { HttpRequest } from 'src/common/interfaces';
 import {
   ApiTimezoneHeader,
   Public,
-  ResourceOwner,
   SkipUserThrottle,
 } from 'src/common/decorators';
 import { LoginUserDto } from './dto/login-user.dto';
