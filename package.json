@@ -8,7 +8,7 @@
   "scripts": {
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
-    "start": "cross-env TZ=UTC nest start",
+    "start": "cross-env TZ=UTC node dist/main",
     "start:dev": "cross-env TZ=UTC nest start --watch",
     "start:debug": "cross-env TZ=UTC nest start --debug --watch",
     "start:prod": "cross-env TZ=UTC node dist/main",
@@ -18,7 +18,14 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "deploy": "railway up"
+    "deploy": "railway up",
+    "docker:up": "sh scripts/docker-up.sh dev",
+    "docker:up:prod": "sh scripts/docker-up.sh prod",
+    "docker:down": "docker compose down",
+    "docker:rebuild": "docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build api",
+    "docker:rebuild:prod": "docker compose up -d --build api",
+    "docker:logs": "docker compose logs -f",
+    "docker:logs:api": "docker compose logs -f api"
   },
   "dependencies": {
     "@nestjs/bullmq": "^11.0.2",
