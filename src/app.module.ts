@@ -16,14 +16,19 @@ import { BullModule } from '@nestjs/bullmq';
 import { DictionariesModule } from './modules/dictionaries/dictionaries.module';
 import { EmotionsModule } from './modules/emotions/emotions.module';
 import { FeelingsModule } from './modules/feelings/feelings.module';
+import { MikroOrmModule } from '@mikro-orm/nestjs';
+import { Migrator } from '@mikro-orm/migrations';
+import { TsMorphMetadataProvider } from '@mikro-orm/reflection';
 import { MoodsModule } from './modules/moods/moods.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { OtpModule } from './modules/otp/otp.module';
+import { PostgreSqlDriver } from '@mikro-orm/postgresql';
 import { ScheduleModule } from '@nestjs/schedule';
-import { SequelizeModule } from '@nestjs/sequelize';
 import { ThoughtsModule } from './modules/thoughts/thoughts.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TimezoneMiddleware } from './common/middleware';
+import { AiModule } from './modules/ai/ai.module';
+import { SubscribersModule } from './modules/subscribers/subscribers.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
@@ -34,7 +39,6 @@ import { UsersModule } from './modules/users/users.module';
         JWT_ACCESS_SECRET: Joi.string().required(),
         JWT_REFRESH_SECRET: Joi.string().required(),
         BCRYPT_SALT_ROUNDS: Joi.number().required(),
-        DB_DIALECT: Joi.string().valid('postgres').required(),
         DB_HOST: Joi.string().hostname().required(),
         DB_PORT: Joi.number().port().required(),
         DB_USER: Joi.string().required(),
@@ -58,18 +62,34 @@ import { UsersModule } from './modules/users/users.module';
         REDIS_PORT: Joi.number().required(),
         REDIS_PASSWORD: Joi.string().required(),
         REDIS_URL: Joi.string().required(),
+        PADDLE_API_KEY: Joi.string().required(),
+        PADDLE_WEBHOOK_SECRET: Joi.string().allow('').required(),
+        PADDLE_ENVIRONMENT: Joi.string()
+          .valid('sandbox', 'production')
+          .required(),
+        GEMINI_API_KEY: Joi.string().required(),
+        GEMINI_MODEL: Joi.string().default('gemini-2.5-flash'),
       }),
     }),
-    SequelizeModule.forRootAsync({
+    MikroOrmModule.forRootAsync({
       imports: [ConfigModule],
-      useFactory: async (configService: ConfigService) => ({
-        dialect: configService.get('DB_DIALECT'),
-        host: configService.get('DB_HOST'),
-        port: configService.get('DB_PORT'),
-        username: configService.get('DB_USER'),
-        password: configService.get('DB_PASSWORD'),
-        database: configService.get('DB_NAME'),
-        autoLoadModels: true,
+      driver: PostgreSqlDriver,
+      useFactory: (configService: ConfigService) => ({
+        driver: PostgreSqlDriver,
+        host: configService.get<string>('DB_HOST'),
+        port: configService.get<number>('DB_PORT'),
+        user: configService.get<string>('DB_USER'),
+        password: configService.get<string>('DB_PASSWORD'),
+        dbName: configService.get<string>('DB_NAME'),
+        autoLoadEntities: true,
+        metadataProvider: TsMorphMetadataProvider,
+        extensions: [Migrator],
+        migrations: {
+          path: './dist/migrations',
+          pathTs: './src/migrations',
+          tableName: 'mikro_orm_migrations',
+          glob: '!(*.d).{js,ts}',
+        },
       }),
       inject: [ConfigService],
     }),
@@ -93,6 +113,11 @@ import { UsersModule } from './modules/users/users.module';
           ttl: 60000,
           limit: 25,
         },
+        {
+          name: 'ai',
+          ttl: 60000,
+          limit: 5,
+        },
       ],
     }),
     UsersModule,
@@ -104,6 +129,8 @@ import { UsersModule } from './modules/users/users.module';
     DictionariesModule,
     FeelingsModule,
     NotificationModule,
+    SubscribersModule,
+    AiModule,
   ],
   // controllers: [AppController],
   providers: [

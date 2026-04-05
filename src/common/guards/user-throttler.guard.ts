@@ -1,9 +1,4 @@
-import {
-  ExecutionContext,
-  Injectable,
-  Optional,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { ExecutionContext, Injectable, Optional } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import {
   ThrottlerGuard,
@@ -31,7 +26,12 @@ export class UserThrottlerGuard extends ThrottlerGuard {
     const user = req.user;
 
     if (!user?.id) {
-      throw new UnauthorizedException('User ID is required for throttling.');
+      // Unauthenticated (public) endpoints fall back to IP-based tracking.
+      const ip =
+        (req.headers?.['x-forwarded-for'] as string)?.split(',')[0]?.trim() ??
+        req.socket?.remoteAddress ??
+        'unknown';
+      return ip;
     }
     return user.id;
   }
