@@ -1,97 +1,53 @@
+import { Collection, Entity, OneToMany, Property } from '@mikro-orm/core';
+
 import { AUTH_PROVIDERS, AuthProvider } from 'src/common/constants';
-import {
-  Column,
-  CreatedAt,
-  DataType,
-  HasMany,
-  IsEmail,
-  IsIn,
-  Length,
-  Model,
-  Table,
-  UpdatedAt,
-} from 'sequelize-typescript';
-import {
-  CreationOptional,
-  InferAttributes,
-  InferCreationAttributes,
-} from 'sequelize';
-import { ROLES, TRoles } from '../../../configs/roles.config';
+import { BaseEntity } from 'src/common/entities';
+import { ROLES, TRoles } from 'src/configs/roles.config';
 
 import { Emotion } from 'src/modules/emotions/entities/emotion.entity';
 import { Feeling } from 'src/modules/feelings/entities';
 import { Mood } from 'src/modules/moods/entities/mood.entity';
+import { Subscriber } from 'src/modules/subscribers/entities/subscriber.entity';
 import { Thought } from 'src/modules/thoughts/entities/thought.entity';
 
-@Table({
-  timestamps: true,
-  tableName: 'users',
-})
-export class User extends Model<
-  InferAttributes<User>,
-  InferCreationAttributes<User>
-> {
-  @Column({
-    allowNull: false,
-    primaryKey: true,
-    type: DataType.UUID,
-    defaultValue: DataType.UUIDV4,
-  })
-  declare id: CreationOptional<string>;
+@Entity({ tableName: 'users' })
+export class User extends BaseEntity {
+  @Property({ default: ROLES.GUEST })
+  role: TRoles = ROLES.GUEST;
 
-  @IsIn([Object.values(ROLES)])
-  @Column({
-    allowNull: false,
-    type: DataType.STRING,
-    defaultValue: ROLES.GUEST,
-  })
-  declare role: TRoles;
+  @Property({ nullable: true })
+  firstName?: string;
 
-  @Length({ min: 2, max: 15 })
-  @Column(DataType.STRING)
-  declare firstName: string;
+  @Property({ nullable: true })
+  lastName?: string;
 
-  @Length({ min: 2, max: 25 })
-  @Column(DataType.STRING)
-  declare lastName: string;
+  @Property({ nullable: true })
+  password?: string;
 
-  @Length({ min: 8 })
-  @Column({ allowNull: true, type: DataType.STRING })
-  declare password?: string;
+  @Property()
+  email!: string;
 
-  @IsEmail
-  @Column({ allowNull: false, type: DataType.STRING })
-  declare email: string;
+  @Property({ nullable: true })
+  refreshToken?: string;
 
-  @Column({ type: DataType.STRING })
-  declare refreshToken: CreationOptional<string>;
+  @Property({ default: AUTH_PROVIDERS.LOCAL })
+  provider: AuthProvider = AUTH_PROVIDERS.LOCAL;
 
-  @IsIn([Object.values(AUTH_PROVIDERS)])
-  @Column({
-    type: DataType.STRING,
-    allowNull: false,
-    defaultValue: AUTH_PROVIDERS.LOCAL,
-  })
-  declare provider: AuthProvider;
+  @Property({ nullable: true })
+  providerId?: string;
 
-  @Column({ type: DataType.STRING, allowNull: true })
-  declare providerId?: string;
+  @OneToMany(() => Mood, (mood) => mood.user)
+  moods = new Collection<Mood>(this);
 
-  @CreatedAt
-  declare createdAt: CreationOptional<Date>;
+  @OneToMany(() => Emotion, (emotion) => emotion.user)
+  emotions = new Collection<Emotion>(this);
 
-  @UpdatedAt
-  declare updatedAt: CreationOptional<Date>;
+  @OneToMany(() => Feeling, (feeling) => feeling.user)
+  feelings = new Collection<Feeling>(this);
 
-  @HasMany(() => Mood)
-  declare moods: CreationOptional<Mood[]>;
+  @OneToMany(() => Thought, (thought) => thought.user)
+  thoughts = new Collection<Thought>(this);
 
-  @HasMany(() => Emotion)
-  declare emotions: CreationOptional<Emotion[]>;
-
-  @HasMany(() => Feeling)
-  declare feelings: CreationOptional<Feeling[]>;
-
-  @HasMany(() => Thought)
-  declare thoughts: CreationOptional<Thought[]>;
+  @OneToMany(() => Subscriber, (subscriber) => subscriber.user)
+  subscribers = new Collection<Subscriber>(this);
 }

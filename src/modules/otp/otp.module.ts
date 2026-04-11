@@ -4,11 +4,11 @@ import { Otp } from './entities/otp.entity';
 import { OtpController } from './otp.controller';
 import { OtpService } from './otp.service';
 import { PasswordService } from '../auth/password.service';
-import { SequelizeModule } from '@nestjs/sequelize';
+import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { UsersModule } from '../users/users.module';
 
 @Module({
-  imports: [SequelizeModule.forFeature([Otp]), UsersModule],
+  imports: [MikroOrmModule.forFeature([Otp]), UsersModule],
   controllers: [OtpController],
   providers: [OtpService, EmailService, PasswordService],
   exports: [OtpService],

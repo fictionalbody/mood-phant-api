@@ -86,20 +86,32 @@ export class AuthService {
     const existingUser = await this.usersService.findByEmail(
       registerUser.email,
     );
-    if (existingUser) throw new UnauthorizedException('User already exists');
 
     const hashedPassword = await this.passwordService.hashPassword(
       registerUser.password,
     );
 
-    const user = await this.usersService.createUser({
-      email: registerUser.email,
-      firstName: registerUser.firstName,
-      lastName: registerUser.lastName,
-      password: hashedPassword,
-      role: ROLES.GUEST,
-      provider: AUTH_PROVIDERS.LOCAL,
-    });
+    let user;
+
+    if (existingUser && !existingUser.password) {
+      await this.usersService.update(existingUser.id, {
+        firstName: registerUser.firstName,
+        lastName: registerUser.lastName,
+      });
+      await this.usersService.updatePassword(existingUser.id, hashedPassword);
+      user = (await this.usersService.findOne(existingUser.id))!;
+    } else if (existingUser) {
+      throw new UnauthorizedException('User already exists');
+    } else {
+      user = await this.usersService.createUser({
+        email: registerUser.email,
+        firstName: registerUser.firstName,
+        lastName: registerUser.lastName,
+        password: hashedPassword,
+        role: ROLES.GUEST,
+        provider: AUTH_PROVIDERS.LOCAL,
+      });
+    }
 
     const verificationToken = this.tokenService.generateVerificationToken(
       user.email,
@@ -167,6 +179,10 @@ export class AuthService {
     const decoded = this.tokenService.validateRefreshToken(refreshToken);
     const user = await this.usersService.findOne(decoded.sub);
     if (!user) throw new UnauthorizedException('User not found');
+
+    if (!user.refreshToken) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
 
     const isValid = await this.tokenService.compareRefreshToken(
       refreshToken,

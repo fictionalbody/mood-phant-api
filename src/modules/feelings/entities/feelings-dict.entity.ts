@@ -1,26 +1,16 @@
-import { Column, DataType, Model, Table } from 'sequelize-typescript';
-import {
-  CreationOptional,
-  InferAttributes,
-  InferCreationAttributes,
-} from 'sequelize';
+import { Collection, Entity, OneToMany, Property } from '@mikro-orm/core';
 
-@Table({ tableName: 'feelings_dict', timestamps: false })
-export class FeelingDict extends Model<
-  InferAttributes<FeelingDict>,
-  InferCreationAttributes<FeelingDict>
-> {
-  @Column({
-    allowNull: false,
-    primaryKey: true,
-    type: DataType.UUID,
-    defaultValue: DataType.UUIDV4,
-  })
-  declare id: CreationOptional<string>;
+import { BaseDictEntity } from 'src/common/entities';
+import { Feeling } from './feeling.entity';
 
-  @Column({ type: DataType.STRING, allowNull: false, unique: true })
-  declare name: string;
+@Entity({ tableName: 'feelings_dict' })
+export class FeelingDict extends BaseDictEntity {
+  @Property({ unique: true })
+  name!: string;
 
-  @Column({ type: DataType.INTEGER, allowNull: false, defaultValue: 0 })
-  declare score: number;
+  @Property({ type: 'integer', default: 0 })
+  score: number = 0;
+
+  @OneToMany(() => Feeling, (f) => f.feeling)
+  feelings = new Collection<Feeling>(this);
 }

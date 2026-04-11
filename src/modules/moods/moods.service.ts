@@ -1,14 +1,16 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { UsersService } from '../users/users.service';
+
+import { EntityManager } from '@mikro-orm/postgresql';
+import { InjectRepository } from '@mikro-orm/nestjs';
+import { EntityRepository } from '@mikro-orm/core';
+
 import { Mood } from './entities/mood.entity';
-import { InjectModel } from '@nestjs/sequelize';
+import { UsersService } from '../users/users.service';
 import { DateHelper, QueryHelper } from 'src/common/utils';
-import { Op, WhereOptions } from 'sequelize';
 import { MoodCreateParams, MoodFindAllParams } from './interfaces';
 import { MoodFindAllDto } from './dto/find-all-mood.dto';
 import { plainToInstance } from 'class-transformer';
@@ -20,10 +22,12 @@ const MAX_AVAILABLE_DAYS_MOOD = 62;
 @Injectable()
 export class MoodsService {
   constructor(
-    @InjectModel(Mood)
-    private moodModel: typeof Mood,
+    @InjectRepository(Mood)
+    private readonly moodRepo: EntityRepository<Mood>,
+    private readonly em: EntityManager,
     private readonly usersService: UsersService,
   ) {}
+
   async create(mood: MoodCreateParams) {
     const existingUser = await this.usersService.findOne(mood.userId);
 
@@ -36,19 +40,22 @@ export class MoodsService {
       mood.timezone,
     );
 
-    const existMoods = await this.moodModel.count({
-      where: {
-        userId: mood.userId,
-        createdAt: {
-          [Op.between]: [dayStart, dayEnd],
-        },
-      },
+    const existMoods = await this.moodRepo.count({
+      user: mood.userId,
+      createdAt: { $gte: dayStart, $lte: dayEnd },
     });
 
-    if (existMoods)
+    if (existMoods) {
       throw new ConflictException('A record has already been created today.');
+    }
 
-    return this.moodModel.create(mood);
+    const entity = this.moodRepo.create({
+      rating: mood.rating,
+      user: mood.userId,
+      createdAt: mood.createdAt,
+    });
+    await this.em.flush();
+    return entity;
   }
 
   async findAllUserMoods({
@@ -61,50 +68,41 @@ export class MoodsService {
     to,
   }: MoodFindAllParams): Promise<MoodFindAllDto> {
     const { limit, offset } = QueryHelper.getPagination(page, pageSize);
-    const order = QueryHelper.getSorting({ sortBy, sortOrder });
+    const orderBy = QueryHelper.getSorting({ sortBy, sortOrder });
     const createdAt = QueryHelper.getDateRange(from, to);
 
-    const where: WhereOptions<Mood> = { userId };
+    const where: Record<string, unknown> = { user: userId };
     if (createdAt) {
-      where.createdAt = createdAt;
+      where['createdAt'] = createdAt;
     }
 
-    const { count, rows } = await this.moodModel.findAndCountAll({
-      where,
+    const [rows, count] = await this.moodRepo.findAndCount(where, {
       limit,
       offset,
-      order,
+      orderBy,
     });
 
     return {
-      moods: plainToInstance(
-        MoodDto,
-        rows.map((row) => row.toJSON()),
-      ),
+      moods: plainToInstance(MoodDto, rows),
       total: count,
     };
   }
 
   async findUserMoodById(userId: string, moodId: string) {
-    const mood = await this.moodModel.findOne({
-      where: { id: moodId, userId: userId },
-    });
+    const mood = await this.moodRepo.findOne({ id: moodId, user: userId });
     if (!mood) {
-      throw new NotFoundException(`Mood is not found`);
+      throw new NotFoundException('Mood is not found');
     }
     return mood;
   }
 
   async updateById({ id, userId, rating }: MoodUpdateParams) {
-    const mood = await this.moodModel.findOne({
-      where: { id, userId },
-    });
+    const mood = await this.moodRepo.findOne({ id, user: userId });
     if (!mood) {
       throw new NotFoundException('Mood is not found');
     }
     mood.rating = rating;
-    await mood.save();
-
+    await this.em.flush();
     return mood;
   }
 }

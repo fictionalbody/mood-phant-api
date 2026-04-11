@@ -1,53 +1,13 @@
-import * as dayjs from 'dayjs';
+import { Entity, ManyToOne, Property } from '@mikro-orm/core';
 
-import {
-  Column,
-  CreatedAt,
-  DataType,
-  ForeignKey,
-  Model,
-  Table,
-  UpdatedAt,
-} from 'sequelize-typescript';
-import {
-  CreationOptional,
-  InferAttributes,
-  InferCreationAttributes,
-} from 'sequelize';
-
+import { BaseEntity } from 'src/common/entities';
 import { User } from 'src/modules/users/entities/user.entity';
 
-@Table({
-  timestamps: true,
-  tableName: 'thoughts',
-})
-export class Thought extends Model<
-  InferAttributes<Thought>,
-  InferCreationAttributes<Thought>
-> {
-  @Column({
-    primaryKey: true,
-    type: DataType.UUID,
-    defaultValue: DataType.UUIDV4,
-  })
-  declare id: CreationOptional<string>;
+@Entity({ tableName: 'thoughts' })
+export class Thought extends BaseEntity {
+  @Property({ type: 'text' })
+  content!: string;
 
-  @ForeignKey(() => User)
-  @Column({
-    type: DataType.UUID,
-    allowNull: false,
-  })
-  declare userId: string;
-
-  @Column({
-    type: DataType.TEXT,
-    allowNull: false,
-  })
-  declare content: string;
-
-  @CreatedAt
-  declare createdAt: CreationOptional<Date>;
-
-  @UpdatedAt
-  declare updatedAt: CreationOptional<Date>;
+  @ManyToOne(() => User)
+  user!: User;
 }

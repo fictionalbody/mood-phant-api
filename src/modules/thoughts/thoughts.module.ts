@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ThoughtsService } from './thoughts.service';
 import { ThoughtsController } from './thoughts.controller';
-import { SequelizeModule } from '@nestjs/sequelize';
+import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { Thought } from './entities/thought.entity';
 
 @Module({
-  imports: [SequelizeModule.forFeature([Thought])],
+  imports: [MikroOrmModule.forFeature([Thought])],
   controllers: [ThoughtsController],
   providers: [ThoughtsService],
 })

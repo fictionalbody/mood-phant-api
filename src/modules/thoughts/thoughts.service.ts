@@ -4,10 +4,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DateHelper, QueryHelper } from 'src/common/utils';
-import { WhereOptions } from 'sequelize';
+
+import { EntityManager } from '@mikro-orm/postgresql';
+import { InjectRepository } from '@mikro-orm/nestjs';
+import { EntityRepository, wrap } from '@mikro-orm/core';
+
 import { Thought } from './entities/thought.entity';
-import { InjectModel } from '@nestjs/sequelize';
+import { DateHelper, QueryHelper } from 'src/common/utils';
 import { plainToInstance } from 'class-transformer';
 import { ThoughtDto } from './dto';
 import {
@@ -15,27 +18,24 @@ import {
   ThoughtFindAllParams,
   ThoughtUpdParams,
 } from './interfaces';
-import { Op } from 'sequelize';
 
 @Injectable()
 export class ThoughtsService {
   constructor(
-    @InjectModel(Thought)
-    private thoughtModel: typeof Thought,
+    @InjectRepository(Thought)
+    private readonly thoughtRepo: EntityRepository<Thought>,
+    private readonly em: EntityManager,
   ) {}
+
   async create(thought: ThoughtCreateParams) {
     const { dayStart, dayEnd } = DateHelper.getZoneStartAndEndOfDay(
       thought.createdAt,
       thought.timezone,
     );
 
-    const existThoughts = await this.thoughtModel.count({
-      where: {
-        userId: thought.userId,
-        createdAt: {
-          [Op.between]: [dayStart, dayEnd],
-        },
-      },
+    const existThoughts = await this.thoughtRepo.count({
+      user: thought.userId,
+      createdAt: { $gte: dayStart, $lte: dayEnd },
     });
 
     if (existThoughts > 0) {
@@ -44,8 +44,15 @@ export class ThoughtsService {
       );
     }
 
-    return this.thoughtModel.create(thought);
+    const entity = this.thoughtRepo.create({
+      content: thought.content,
+      user: thought.userId,
+      createdAt: thought.createdAt,
+    });
+    await this.em.flush();
+    return entity;
   }
+
   async findAllUserThoughts({
     userId,
     page = 1,
@@ -65,48 +72,39 @@ export class ThoughtsService {
     }
 
     const { limit, offset } = QueryHelper.getPagination(page, pageSize);
-    const order = QueryHelper.getSorting({ sortBy, sortOrder });
+    const orderBy = QueryHelper.getSorting({ sortBy, sortOrder });
     const createdAt = QueryHelper.getDateRange(from, to);
 
-    const where: WhereOptions<Thought> = { userId };
+    const where: Record<string, unknown> = { user: userId };
     if (createdAt) {
-      where.createdAt = createdAt;
+      where['createdAt'] = createdAt;
     }
 
-    const { count, rows } = await this.thoughtModel.findAndCountAll({
-      where,
+    const [rows, count] = await this.thoughtRepo.findAndCount(where, {
       limit,
       offset,
-      order,
+      orderBy,
     });
 
     return {
-      thoughts: plainToInstance(
-        ThoughtDto,
-        rows.map((row) => row.toJSON()),
-      ),
+      thoughts: plainToInstance(ThoughtDto, rows),
       total: count,
     };
   }
+
   async update(updatedData: ThoughtUpdParams) {
     const existingThought = await this.findById({
       id: updatedData.id,
       userId: updatedData.userId,
     });
 
-    if (!existingThought) {
-      throw new NotFoundException('Thought not found');
-    }
-    Object.assign(existingThought, updatedData);
-    return existingThought.save();
+    wrap(existingThought).assign({ content: updatedData.content });
+    await this.em.flush();
+    return existingThought;
   }
+
   async findById({ id, userId }: { id: string; userId: string }) {
-    const thought = await this.thoughtModel.findOne({
-      where: {
-        id,
-        userId,
-      },
-    });
+    const thought = await this.thoughtRepo.findOne({ id, user: userId });
 
     if (!thought) {
       throw new NotFoundException('Thought not found');

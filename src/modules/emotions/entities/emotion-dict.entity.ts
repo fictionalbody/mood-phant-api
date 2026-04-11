@@ -1,23 +1,13 @@
-import { Column, DataType, Model, Table } from 'sequelize-typescript';
-import {
-  CreationOptional,
-  InferAttributes,
-  InferCreationAttributes,
-} from 'sequelize';
+import { Collection, Entity, OneToMany, Property } from '@mikro-orm/core';
 
-@Table({ tableName: 'emotions_dict', timestamps: false })
-export class EmotionDict extends Model<
-  InferAttributes<EmotionDict>,
-  InferCreationAttributes<EmotionDict>
-> {
-  @Column({
-    allowNull: false,
-    primaryKey: true,
-    type: DataType.UUID,
-    defaultValue: DataType.UUIDV4,
-  })
-  declare id: CreationOptional<string>;
+import { BaseDictEntity } from 'src/common/entities';
+import { Emotion } from './emotion.entity';
 
-  @Column({ type: DataType.STRING, allowNull: false, unique: true })
-  declare name: string;
+@Entity({ tableName: 'emotions_dict' })
+export class EmotionDict extends BaseDictEntity {
+  @Property({ unique: true })
+  name!: string;
+
+  @OneToMany(() => Emotion, (e) => e.emotion)
+  emotions = new Collection<Emotion>(this);
 }

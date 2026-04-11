@@ -126,3 +126,4 @@ Double fallback — the UI always renders something:
 3. While `isPending`, the description area shows an Ant Design `<Skeleton>`.
 4. On success, AI title/description replace the static fallback.
 5. On error (network, AI failure, rate limit), static content remains — user is never blocked.
+

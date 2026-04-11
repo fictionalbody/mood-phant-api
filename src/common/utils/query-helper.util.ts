@@ -1,13 +1,12 @@
 import * as dayjs from 'dayjs';
 
-import { Op, Order } from 'sequelize';
-
+import { QueryOrder } from '@mikro-orm/core';
 import { Sorting } from '../interfaces/sort.interface';
 
 export type CreatedAtRange =
-  | { [Op.between]: [Date, Date] }
-  | { [Op.gte]: Date }
-  | { [Op.lte]: Date };
+  | { $gte: Date; $lte: Date }
+  | { $gte: Date }
+  | { $lte: Date };
 
 const MAX_DATE_RANGE_DAYS = 30;
 
@@ -19,17 +18,22 @@ export class QueryHelper {
     };
   }
 
-  static getSorting({ sortBy, sortOrder }: Sorting): Order {
-    return [[sortBy, sortOrder]];
+  static getSorting({
+    sortBy,
+    sortOrder,
+  }: Sorting): Record<string, QueryOrder> {
+    return {
+      [sortBy]: sortOrder === 'DESC' ? QueryOrder.DESC : QueryOrder.ASC,
+    };
   }
 
   static getDateRange(from?: Date, to?: Date): CreatedAtRange | undefined {
     if (from && to) {
-      return { [Op.between]: [from, to] };
+      return { $gte: from, $lte: to };
     } else if (from) {
-      return { [Op.gte]: from };
+      return { $gte: from };
     } else if (to) {
-      return { [Op.lte]: to };
+      return { $lte: to };
     }
     return undefined;
   }

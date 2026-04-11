@@ -5,11 +5,11 @@ import { PushDailyProcessor } from './push-daily.processor';
 import { PushService } from './push.service';
 import { PushSubscription } from './entities/push-subscription.entity';
 import { QUEUES_KEY } from 'src/common/constants';
-import { SequelizeModule } from '@nestjs/sequelize';
+import { MikroOrmModule } from '@mikro-orm/nestjs';
 
 @Module({
   imports: [
-    SequelizeModule.forFeature([PushSubscription]),
+    MikroOrmModule.forFeature([PushSubscription]),
     BullModule.registerQueue({
       name: QUEUES_KEY.PUSH_NOTIFICATION_DAILY,
     }),

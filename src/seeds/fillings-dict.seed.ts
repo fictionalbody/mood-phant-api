@@ -1,3 +1,4 @@
+import { EntityManager } from '@mikro-orm/postgresql';
 import { FeelingDict } from 'src/modules/feelings/entities';
 
 export const FEELINGS_DICT_SEED = [
@@ -18,7 +19,13 @@ export const FEELINGS_DICT_SEED = [
   { name: 'Muscle pain', score: 0 },
 ];
 
-export async function seedFeelingDict() {
-  await Promise.all(FEELINGS_DICT_SEED.map((item) => FeelingDict.upsert(item)));
+export async function seedFeelingDict(em: EntityManager) {
+  for (const item of FEELINGS_DICT_SEED) {
+    const existing = await em.findOne(FeelingDict, { name: item.name });
+    if (!existing) {
+      em.create(FeelingDict, item);
+    }
+  }
+  await em.flush();
   console.log('Seed FeelingDict is completed.');
 }

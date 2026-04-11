@@ -1,50 +1,18 @@
-import {
-  Column,
-  CreatedAt,
-  DataType,
-  Default,
-  Model,
-  Table,
-  UpdatedAt,
-} from 'sequelize-typescript';
-import {
-  CreationOptional,
-  InferAttributes,
-  InferCreationAttributes,
-} from 'sequelize';
+import { Entity, Opt, Property } from '@mikro-orm/core';
 
-@Table({
-  timestamps: true,
-  tableName: 'otps',
-})
-export class Otp extends Model<
-  InferAttributes<Otp>,
-  InferCreationAttributes<Otp>
-> {
-  @Column({
-    allowNull: false,
-    primaryKey: true,
-    type: DataType.UUID,
-    defaultValue: DataType.UUIDV4,
-  })
-  declare id: CreationOptional<string>;
+import { BaseEntity } from 'src/common/entities';
 
-  @Column({ allowNull: false })
-  email: string;
+@Entity({ tableName: 'otps' })
+export class Otp extends BaseEntity {
+  @Property()
+  email!: string;
 
-  @Column({ allowNull: false, type: DataType.STRING })
-  code: string;
+  @Property()
+  code!: string;
 
-  @Default(0)
-  @Column({ type: DataType.INTEGER })
-  attempts: CreationOptional<number>;
+  @Property({ type: 'integer', default: 0 })
+  attempts: Opt<number> = 0;
 
-  @Column({ type: DataType.DATE, allowNull: false })
-  expiresAt: Date;
-
-  @CreatedAt
-  declare createdAt: CreationOptional<Date>;
-
-  @UpdatedAt
-  declare updatedAt: CreationOptional<Date>;
+  @Property({ type: 'Date' })
+  expiresAt!: Date;
 }

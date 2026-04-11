@@ -1,49 +1,18 @@
-import {
-  BelongsTo,
-  Column,
-  CreatedAt,
-  DataType,
-  ForeignKey,
-  Model,
-  Table,
-  UpdatedAt,
-} from 'sequelize-typescript';
-import {
-  CreationOptional,
-  InferAttributes,
-  InferCreationAttributes,
-} from 'sequelize';
+import { Entity, ManyToOne } from '@mikro-orm/core';
 
-import { EmotionDict } from './emotion-dict.entity';
+import { BaseEntity } from 'src/common/entities';
 import { User } from 'src/modules/users/entities/user.entity';
+import { EmotionDict } from './emotion-dict.entity';
 
-@Table({ tableName: 'emotions', timestamps: true })
-export class Emotion extends Model<
-  InferAttributes<Emotion>,
-  InferCreationAttributes<Emotion>
-> {
-  @Column({
-    allowNull: false,
-    primaryKey: true,
-    type: DataType.UUID,
-    defaultValue: DataType.UUIDV4,
-  })
-  declare id: CreationOptional<string>;
+@Entity({ tableName: 'emotions' })
+export class Emotion extends BaseEntity {
+  @ManyToOne(() => User)
+  user!: User;
 
-  @ForeignKey(() => User)
-  @Column({ type: DataType.UUID, allowNull: false })
-  declare userId: User['id'];
-
-  @ForeignKey(() => EmotionDict)
-  @Column({ type: DataType.UUID, allowNull: false })
-  declare emotionId: string;
-
-  @CreatedAt
-  declare createdAt: CreationOptional<Date>;
-
-  @UpdatedAt
-  declare updatedAt: CreationOptional<Date>;
-
-  @BelongsTo(() => EmotionDict, 'emotionId')
-  declare emotion_dict?: EmotionDict;
+  /**
+   * FK column: emotionId (matches existing DB schema).
+   * Named 'emotion' so joinColumnName() → 'emotionId' via naming strategy.
+   */
+  @ManyToOne(() => EmotionDict)
+  emotion!: EmotionDict;
 }

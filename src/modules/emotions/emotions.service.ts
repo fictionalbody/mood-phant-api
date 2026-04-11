@@ -1,11 +1,13 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { DateHelper, QueryHelper } from 'src/common/utils';
-import { WhereOptions } from 'sequelize';
+
+import { EntityManager } from '@mikro-orm/postgresql';
+import { InjectRepository } from '@mikro-orm/nestjs';
+import { EntityRepository } from '@mikro-orm/core';
+
 import { Emotion } from './entities/emotion.entity';
-import { InjectModel } from '@nestjs/sequelize';
 import { EmotionDict } from './entities/emotion-dict.entity';
+import { DateHelper, QueryHelper } from 'src/common/utils';
 import { plainToInstance } from 'class-transformer';
-import { Op } from 'sequelize';
 import { EmotionDto } from './dto/emotion.dto';
 import { EmotionFindAllParams } from './interfaces';
 import { FrequentEmotionDto } from './dto';
@@ -13,9 +15,13 @@ import { FrequentEmotionDto } from './dto';
 @Injectable()
 export class EmotionsService {
   constructor(
-    @InjectModel(Emotion) private emotionModel: typeof Emotion,
-    @InjectModel(EmotionDict) private emotionDictModel: typeof EmotionDict,
+    @InjectRepository(Emotion)
+    private readonly emotionRepo: EntityRepository<Emotion>,
+    @InjectRepository(EmotionDict)
+    private readonly emotionDictRepo: EntityRepository<EmotionDict>,
+    private readonly em: EntityManager,
   ) {}
+
   async createMany({
     userId,
     emotions,
@@ -33,31 +39,31 @@ export class EmotionsService {
       DateHelper.dayjs(createdAt),
       timezone,
     );
-    const existing = await this.emotionModel.findAll({
-      where: {
-        userId,
-        emotionId: { [Op.in]: Array.from(uniqueEmotionsSet) },
-        createdAt: { [Op.between]: [dayStart, dayEnd] },
+
+    const existing = await this.emotionRepo.find(
+      {
+        user: userId,
+        emotion: { $in: Array.from(uniqueEmotionsSet) },
+        createdAt: { $gte: dayStart, $lte: dayEnd },
       },
-      attributes: ['emotionId'],
-      raw: true,
-    });
+      { fields: ['emotion'] },
+    );
 
     for (const e of existing) {
-      uniqueEmotionsSet.delete(e.emotionId);
+      uniqueEmotionsSet.delete(e.emotion.id);
     }
 
     if (uniqueEmotionsSet.size === 0) {
       throw new BadRequestException('All emotions already exist for today');
     }
 
-    const payload = Array.from(uniqueEmotionsSet).map((emotionId) => ({
-      userId,
-      emotionId,
-      createdAt,
-    }));
-    return this.emotionModel.bulkCreate(payload);
+    const entities = Array.from(uniqueEmotionsSet).map((emotionId) =>
+      this.emotionRepo.create({ user: userId, emotion: emotionId, createdAt }),
+    );
+    await this.em.flush();
+    return entities;
   }
+
   async updateMany({
     userId,
     emotions,
@@ -76,24 +82,22 @@ export class EmotionsService {
       timezone,
     );
 
-    await this.emotionModel.destroy({
-      where: {
-        userId,
-        createdAt: { [Op.between]: [dayStart, dayEnd] },
-      },
+    await this.em.nativeDelete(Emotion, {
+      user: userId,
+      createdAt: { $gte: dayStart, $lte: dayEnd },
     });
 
     if (uniqueEmotions.length === 0) {
       return [];
     }
 
-    const payload = uniqueEmotions.map((emotionId) => ({
-      userId,
-      emotionId,
-      createdAt,
-    }));
-    return this.emotionModel.bulkCreate(payload);
+    const entities = uniqueEmotions.map((emotionId) =>
+      this.emotionRepo.create({ user: userId, emotion: emotionId, createdAt }),
+    );
+    await this.em.flush();
+    return entities;
   }
+
   async findAllUserEmotions({
     userId,
     page = 1,
@@ -113,33 +117,31 @@ export class EmotionsService {
     }
 
     const { limit, offset } = QueryHelper.getPagination(page, pageSize);
-    const order = QueryHelper.getSorting({ sortBy, sortOrder });
+    const orderBy = QueryHelper.getSorting({ sortBy, sortOrder });
     const createdAt = QueryHelper.getDateRange(from, to);
 
-    const where: WhereOptions<Emotion> = { userId };
+    const where: Record<string, unknown> = { user: userId };
     if (createdAt) {
-      where.createdAt = createdAt;
+      where['createdAt'] = createdAt;
     }
 
-    const { count, rows } = await this.emotionModel.findAndCountAll({
-      where,
+    const [rows, count] = await this.emotionRepo.findAndCount(where, {
       limit,
       offset,
-      order,
-      include: [EmotionDict],
+      orderBy,
+      populate: ['emotion'],
     });
 
     return {
-      emotions: plainToInstance(
-        EmotionDto,
-        rows.map((row) => row.toJSON()),
-      ),
+      emotions: plainToInstance(EmotionDto, rows),
       total: count,
     };
   }
+
   async getEmotionsDict() {
-    return this.emotionDictModel.findAll();
+    return this.emotionDictRepo.findAll();
   }
+
   async getFrequentUserEmotions({
     userId,
     from,
@@ -151,32 +153,26 @@ export class EmotionsService {
     to?: Date;
     limit?: number;
   }) {
-    if (!this.emotionModel.sequelize) {
-      throw new Error('Sequelize instance not found on emotionModel!');
-    }
-    const createdAt = QueryHelper.getDateRange(from, to);
-    const results = await this.emotionModel.findAll({
-      where: { userId, ...(createdAt ? { createdAt } : {}) },
-      attributes: [
-        'emotionId',
-        [this.emotionModel.sequelize.fn('COUNT', 'emotionId'), 'count'],
-      ],
-      group: ['emotionId', 'emotion_dict.id'],
-      order: [[this.emotionModel.sequelize.literal('count'), 'DESC']],
-      limit,
-      include: [
-        {
-          model: this.emotionDictModel,
-          required: true,
-        },
-      ],
-      raw: true,
-      nest: true,
-    });
-    const dtos = results.map((row: any) => ({
-      emotionId: row.emotionId,
-      name: row.emotion_dict.name,
-      count: Number(row.count),
+    const knex = this.em.getKnex();
+
+    let qb = knex('emotions as e')
+      .select('e.emotionId', 'ed.name')
+      .count('e.emotionId as count')
+      .join('emotions_dict as ed', 'e.emotionId', 'ed.id')
+      .where('e.userId', userId)
+      .groupBy('e.emotionId', 'ed.id', 'ed.name')
+      .orderBy('count', 'desc')
+      .limit(limit);
+
+    if (from) qb = qb.where('e.createdAt', '>=', from);
+    if (to) qb = qb.where('e.createdAt', '<=', to);
+
+    const results = await qb;
+
+    const dtos = results.map((row: Record<string, unknown>) => ({
+      emotionId: row['emotionId'],
+      name: row['name'],
+      count: Number(row['count']),
     }));
 
     return plainToInstance(FrequentEmotionDto, dtos);

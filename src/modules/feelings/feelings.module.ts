@@ -4,10 +4,10 @@ import { FeelingsController } from './feelings.controller';
 import { FeelingsService } from './feelings.service';
 import { FeelingsStatisticsController } from './feelings-statistics.controller';
 import { Module } from '@nestjs/common';
-import { SequelizeModule } from '@nestjs/sequelize';
+import { MikroOrmModule } from '@mikro-orm/nestjs';
 
 @Module({
-  imports: [SequelizeModule.forFeature([Feeling, FeelingDict])],
+  imports: [MikroOrmModule.forFeature([Feeling, FeelingDict])],
   controllers: [FeelingsController, FeelingsStatisticsController],
   providers: [FeelingsService],
   exports: [FeelingsService],

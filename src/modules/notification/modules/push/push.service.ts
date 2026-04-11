@@ -1,8 +1,12 @@
 import * as webpush from 'web-push';
+
 import { ConfigService } from '@nestjs/config';
 import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/sequelize';
+import { InjectRepository } from '@mikro-orm/nestjs';
+import { EntityRepository, wrap } from '@mikro-orm/core';
+import { EntityManager } from '@mikro-orm/postgresql';
 import { PushSubscription as WebPushSubscription } from 'web-push';
+
 import { PushSubscription } from './entities/push-subscription.entity';
 import { AddSubscriptionParams, SendNotificationParams } from './interfaces';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -14,8 +18,9 @@ import { Cron } from '@nestjs/schedule';
 export class PushService {
   constructor(
     private configService: ConfigService,
-    @InjectModel(PushSubscription)
-    private readonly pushSubscriptionModel: typeof PushSubscription,
+    @InjectRepository(PushSubscription)
+    private readonly pushSubscriptionRepo: EntityRepository<PushSubscription>,
+    private readonly em: EntityManager,
     @InjectQueue(QUEUES_KEY.PUSH_NOTIFICATION_DAILY)
     private readonly pushQueue: Queue,
   ) {
@@ -29,9 +34,7 @@ export class PushService {
   async findSubscription(
     criteria: Partial<PushSubscription>,
   ): Promise<PushSubscription | null> {
-    return this.pushSubscriptionModel.findOne({
-      where: criteria,
-    });
+    return this.pushSubscriptionRepo.findOne(criteria as any);
   }
 
   async addSubscription({
@@ -75,11 +78,10 @@ export class PushService {
     let totalProcessed = 0;
 
     while (true) {
-      const subscriptions = await this.pushSubscriptionModel.findAll({
-        offset,
-        limit: batchSize,
-        order: [['id', 'ASC']],
-      });
+      const subscriptions = await this.pushSubscriptionRepo.find(
+        {},
+        { offset, limit: batchSize, orderBy: { id: 'ASC' } },
+      );
 
       if (subscriptions.length === 0) {
         console.log('All subscriptions have been processed.');
@@ -121,20 +123,23 @@ export class PushService {
     subscription: WebPushSubscription,
     userId?: string,
   ): Promise<void> {
-    await existingSubscription.update({
+    wrap(existingSubscription).assign({
       keys: JSON.stringify(subscription.keys),
-      userId,
+      user: userId,
     });
+    await this.em.flush();
   }
+
   private async createSubscription(
     subscription: WebPushSubscription,
     userId?: string,
   ): Promise<void> {
-    await this.pushSubscriptionModel.create({
+    const entity = this.pushSubscriptionRepo.create({
       endpoint: subscription.endpoint,
       keys: JSON.stringify(subscription.keys),
-      userId,
+      user: userId,
     });
+    await this.em.flush();
   }
 
   private async handleNotificationError(
@@ -143,8 +148,8 @@ export class PushService {
   ): Promise<void> {
     if (error.statusCode === 410 || error.statusCode === 404) {
       console.warn(`Deleting invalid subscription: ${subscription.endpoint}`);
-      await this.pushSubscriptionModel.destroy({
-        where: { endpoint: subscription.endpoint },
+      await this.em.nativeDelete(PushSubscription, {
+        endpoint: subscription.endpoint,
       });
     } else {
       console.error(`Failed to send notification: ${error.message}`);

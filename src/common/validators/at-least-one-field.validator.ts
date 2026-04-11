@@ -8,7 +8,7 @@ export function AtLeastOneField(
   fields: string[] = [],
   validationOptions?: ValidationOptions,
 ) {
-  return function (object: Object, propertyName: string) {
+  return function (object: object, propertyName: string) {
     registerDecorator({
       name: 'atLeastOneField',
       target: object.constructor,

@@ -3,6 +3,18 @@ import { AI_PROVIDER, IAiProvider } from './interfaces/ai-provider.interface';
 import { AiResponseDto } from './dto/ai-response.dto';
 import { ONBOARDING_FEEDBACK_SYSTEM_PROMPT } from './prompts/onboarding-feedback.prompt';
 
+const FALLBACK_RESPONSE: AiResponseDto = {
+  metrics: [
+    { id: 'energy', label: 'Energy Level', value: 50, description: 'Your energy levels appear moderate.' },
+    { id: 'clarity', label: 'Mental Clarity', value: 50, description: 'Your mental clarity seems balanced.' },
+    { id: 'resilience', label: 'Resilience', value: 50, description: 'Your resilience is at a steady baseline.' },
+    { id: 'balance', label: 'Life Balance', value: 50, description: 'Your life balance is in a neutral zone.' },
+  ],
+  personalInsight: {
+    description: 'Your answers suggest a balanced mental state. Continue tracking your mood daily to reveal deeper patterns over time.',
+  },
+};
+
 @Injectable()
 export class AiService {
   private readonly logger = new Logger(AiService.name);
@@ -18,7 +30,7 @@ export class AiService {
       return this.parseJsonResponse(raw);
     } catch (err) {
       this.logger.error('AI feedback generation failed', err);
-      return { title: '', description: '' };
+      return FALLBACK_RESPONSE;
     }
   }
 
@@ -33,12 +45,17 @@ export class AiService {
     try {
       const json = raw.replace(/```json\n?|\n?```/g, '').trim();
       const parsed = JSON.parse(json);
-      if (typeof parsed.title === 'string' && typeof parsed.description === 'string') {
+      if (
+        Array.isArray(parsed.metrics) &&
+        parsed.metrics.length === 4 &&
+        parsed.personalInsight &&
+        typeof parsed.personalInsight.description === 'string'
+      ) {
         return parsed as AiResponseDto;
       }
     } catch {
       // malformed — fallback below
     }
-    return { title: '', description: '' };
+    return FALLBACK_RESPONSE;
   }
 }

@@ -1,20 +1,26 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+
+import { EntityManager } from '@mikro-orm/postgresql';
+import { InjectRepository } from '@mikro-orm/nestjs';
+import { EntityRepository } from '@mikro-orm/core';
+
+import { Feeling } from './entities/feeling.entity';
+import { FeelingDict } from './entities/feelings-dict.entity';
 import { DateHelper, QueryHelper } from 'src/common/utils';
-import { InjectModel } from '@nestjs/sequelize';
-import { Feeling, FeelingDict } from './entities';
-import { Op, WhereOptions, QueryTypes } from 'sequelize';
 import { FeelingFindAllParams } from './interfaces';
 import { plainToInstance } from 'class-transformer';
 import { BestWorstFeelingDto, FeelingDto } from './dto';
-import { Sequelize } from 'sequelize-typescript';
 
 @Injectable()
 export class FeelingsService {
   constructor(
-    @InjectModel(Feeling) private feelingModel: typeof Feeling,
-    @InjectModel(FeelingDict) private feelingDictModel: typeof FeelingDict,
-    private sequelize: Sequelize,
+    @InjectRepository(Feeling)
+    private readonly feelingRepo: EntityRepository<Feeling>,
+    @InjectRepository(FeelingDict)
+    private readonly feelingDictRepo: EntityRepository<FeelingDict>,
+    private readonly em: EntityManager,
   ) {}
+
   async createMany({
     userId,
     feelings,
@@ -33,30 +39,28 @@ export class FeelingsService {
       timezone,
     );
 
-    const existing = await this.feelingModel.findAll({
-      where: {
-        userId,
-        feelingId: { [Op.in]: Array.from(uniqueFeelingsSet) },
-        createdAt: { [Op.between]: [dayStart, dayEnd] },
+    const existing = await this.feelingRepo.find(
+      {
+        user: userId,
+        feeling: { $in: Array.from(uniqueFeelingsSet) },
+        createdAt: { $gte: dayStart, $lte: dayEnd },
       },
-      attributes: ['feelingId'],
-      raw: true,
-    });
+      { fields: ['feeling'] },
+    );
 
     for (const e of existing) {
-      uniqueFeelingsSet.delete(e.feelingId);
+      uniqueFeelingsSet.delete(e.feeling.id);
     }
 
     if (uniqueFeelingsSet.size === 0) {
       throw new BadRequestException('All feelings already exist for today');
     }
 
-    const payload = Array.from(uniqueFeelingsSet).map((feelingId) => ({
-      userId,
-      feelingId,
-      createdAt,
-    }));
-    return this.feelingModel.bulkCreate(payload);
+    const entities = Array.from(uniqueFeelingsSet).map((feelingId) =>
+      this.feelingRepo.create({ user: userId, feeling: feelingId, createdAt }),
+    );
+    await this.em.flush();
+    return entities;
   }
 
   async updateMany({
@@ -77,23 +81,20 @@ export class FeelingsService {
       timezone,
     );
 
-    await this.feelingModel.destroy({
-      where: {
-        userId,
-        createdAt: { [Op.between]: [dayStart, dayEnd] },
-      },
+    await this.em.nativeDelete(Feeling, {
+      user: userId,
+      createdAt: { $gte: dayStart, $lte: dayEnd },
     });
 
     if (uniqueFeelings.length === 0) {
       return [];
     }
 
-    const payload = uniqueFeelings.map((feelingId) => ({
-      userId,
-      feelingId,
-      createdAt,
-    }));
-    return this.feelingModel.bulkCreate(payload);
+    const entities = uniqueFeelings.map((feelingId) =>
+      this.feelingRepo.create({ user: userId, feeling: feelingId, createdAt }),
+    );
+    await this.em.flush();
+    return entities;
   }
 
   async findAllUserFeelings({
@@ -115,33 +116,29 @@ export class FeelingsService {
     }
 
     const { limit, offset } = QueryHelper.getPagination(page, pageSize);
-    const order = QueryHelper.getSorting({ sortBy, sortOrder });
+    const orderBy = QueryHelper.getSorting({ sortBy, sortOrder });
     const createdAt = QueryHelper.getDateRange(from, to);
 
-    const where: WhereOptions<Feeling> = { userId };
+    const where: Record<string, unknown> = { user: userId };
     if (createdAt) {
-      where.createdAt = createdAt;
+      where['createdAt'] = createdAt;
     }
 
-    const { count, rows } = await this.feelingModel.findAndCountAll({
-      where,
+    const [rows, count] = await this.feelingRepo.findAndCount(where, {
       limit,
       offset,
-      order,
-      include: [FeelingDict],
+      orderBy,
+      populate: ['feeling'],
     });
 
     return {
-      feelings: plainToInstance(
-        FeelingDto,
-        rows.map((row) => row.toJSON()),
-      ),
+      feelings: plainToInstance(FeelingDto, rows),
       total: count,
     };
   }
 
   async getFeelingsDict() {
-    return this.feelingDictModel.findAll();
+    return this.feelingDictRepo.findAll();
   }
 
   async getBestWorstUserFeelings({
@@ -153,16 +150,16 @@ export class FeelingsService {
     from?: Date;
     to?: Date;
   }) {
-    let where = `f."userId" = :userId`;
-    const replacements: any = { userId };
+    let where = `f."userId" = ?`;
+    const params: unknown[] = [userId];
 
     if (from) {
-      where += ` AND f."createdAt" >= :from`;
-      replacements.from = from;
+      where += ` AND f."createdAt" >= ?`;
+      params.push(from);
     }
     if (to) {
-      where += ` AND f."createdAt" <= :to`;
-      replacements.to = to;
+      where += ` AND f."createdAt" <= ?`;
+      params.push(to);
     }
 
     const sql = `
@@ -186,10 +183,12 @@ export class FeelingsService {
         LIMIT 1
       )
     `;
-    const result = await this.sequelize.query<RawBestWorstFeeling>(sql, {
-      replacements,
-      type: QueryTypes.SELECT,
-    });
+
+    const result = await this.em.execute<RawBestWorstFeeling[]>(sql, [
+      ...params,
+      ...params,
+    ]);
+
     if (!result || !result.length) return null;
 
     const bestWorstFeelings = result.reduce(
@@ -205,6 +204,7 @@ export class FeelingsService {
       },
       {} as Record<'worst' | 'best', BestWorstFeelingDto>,
     );
+
     if (bestWorstFeelings.worst.id === bestWorstFeelings.best.id) return null;
     return bestWorstFeelings;
   }

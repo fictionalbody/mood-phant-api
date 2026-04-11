@@ -4,24 +4,23 @@ import * as timezone from 'dayjs/plugin/timezone';
 import * as utc from 'dayjs/plugin/utc';
 
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { MikroORM } from '@mikro-orm/core';
+import { EntityManager } from '@mikro-orm/postgresql';
 
 import { AppModule } from './app.module';
 import { NestFactory } from '@nestjs/core';
-import { Sequelize } from 'sequelize-typescript';
 import { ValidationPipe } from '@nestjs/common';
 import { initSeeds } from './seeds';
-import { runMigrations } from './migration-runner';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   const origins = process.env.FRONTEND_ORIGINS?.split(',') ?? [];
 
   app.enableCors({
     origin: origins,
-    // methods: 'GET,POST,PUT,DELETE',
     allowedHeaders: 'Content-Type,Authorization,X-Timezone',
     credentials: true,
   });
@@ -56,10 +55,12 @@ async function bootstrap() {
     },
   });
 
-  const sequelize = app.get(Sequelize);
-  await runMigrations(sequelize);
+  const orm = app.get(MikroORM);
+  await orm.getMigrator().up();
 
-  await initSeeds();
+  const em = app.get(EntityManager).fork();
+  await initSeeds(em);
+
   await app.listen(process.env.PORT ?? 3000);
 }
 bootstrap();
