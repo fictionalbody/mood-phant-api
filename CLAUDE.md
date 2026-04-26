@@ -86,6 +86,25 @@ User roles: `admin`, `user`, `user_premium`, `guest`
 
 All endpoints under `/api/v1.0/`. Swagger docs at `/api/docs`.
 
+## Tool Usage
+
+NEVER use Bash for file reading, editing, or searching. Use the dedicated tools instead:
+
+- Read files: Use Read (not cat, head, tail)
+- Edit files: Use Edit (not sed, awk)
+- Create files: Use Write (not echo or heredocs)
+- Search file contents: Use Grep (not grep, rg)
+- Find files: Use Glob (not find, ls)
+
+Reserve Bash exclusively for commands that genuinely need shell execution (git, pnpm, etc.).
+
+## Verification Before Completion
+
+Before marking any task as done:
+1. Run `pnpm tsc --noEmit` — must return 0 errors (not just "no new errors")
+2. Fix ALL TypeScript errors found, even pre-existing ones in touched files
+3. Never skip type errors as "pre-existing and unrelated"
+
 ## Conventions
 
 - All code, comments, and documentation in English
