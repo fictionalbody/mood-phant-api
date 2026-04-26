@@ -11,6 +11,23 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
+export class ComparisonItemDto {
+  @ApiProperty({ description: 'Short label for the comparison dimension (2-4 words)' })
+  @IsString()
+  @IsNotEmpty()
+  label: string;
+
+  @ApiProperty({ description: 'Current state phrase (2-5 words, UI-ready)' })
+  @IsString()
+  @IsNotEmpty()
+  now: string;
+
+  @ApiProperty({ description: 'Goal state phrase (2-5 words, UI-ready)' })
+  @IsString()
+  @IsNotEmpty()
+  goal: string;
+}
+
 export class MetricItemDto {
   @ApiProperty({ description: 'Metric identifier (energy | clarity | resilience | balance)' })
   @IsString()
@@ -57,4 +74,11 @@ export class AiResponseDto {
   @ValidateNested()
   @Type(() => PersonalInsightDto)
   personalInsight: PersonalInsightDto;
+
+  @ApiPropertyOptional({ type: [ComparisonItemDto], description: 'Exactly 3 comparison rows: now vs goal state' })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ComparisonItemDto)
+  comparisonItems?: ComparisonItemDto[];
 }

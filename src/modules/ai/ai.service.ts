@@ -1,19 +1,7 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { AI_PROVIDER, IAiProvider } from './interfaces/ai-provider.interface';
-import { AiResponseDto } from './dto/ai-response.dto';
+import { AiResponseDto, ComparisonItemDto } from './dto/ai-response.dto';
 import { ONBOARDING_FEEDBACK_SYSTEM_PROMPT } from './prompts/onboarding-feedback.prompt';
-
-const FALLBACK_RESPONSE: AiResponseDto = {
-  metrics: [
-    { id: 'energy', label: 'Energy Level', value: 50, description: 'Your energy levels appear moderate.' },
-    { id: 'clarity', label: 'Mental Clarity', value: 50, description: 'Your mental clarity seems balanced.' },
-    { id: 'resilience', label: 'Resilience', value: 50, description: 'Your resilience is at a steady baseline.' },
-    { id: 'balance', label: 'Life Balance', value: 50, description: 'Your life balance is in a neutral zone.' },
-  ],
-  personalInsight: {
-    description: 'Your answers suggest a balanced mental state. Continue tracking your mood daily to reveal deeper patterns over time.',
-  },
-};
 
 @Injectable()
 export class AiService {
@@ -24,14 +12,17 @@ export class AiService {
   async generateOnboardingFeedback(
     answers: Record<string, string | string[]>,
   ): Promise<AiResponseDto> {
+    const prompt = this.buildAnswersPrompt(answers);
+
+    let raw: string;
     try {
-      const prompt = this.buildAnswersPrompt(answers);
-      const raw = await this.provider.generate(prompt, ONBOARDING_FEEDBACK_SYSTEM_PROMPT);
-      return this.parseJsonResponse(raw);
+      raw = await this.provider.generate(prompt, ONBOARDING_FEEDBACK_SYSTEM_PROMPT);
     } catch (err) {
-      this.logger.error('AI feedback generation failed', err);
-      return FALLBACK_RESPONSE;
+      this.logger.error('AI provider request failed', err);
+      throw new ServiceUnavailableException('AI provider unavailable');
     }
+
+    return this.parseJsonResponse(raw);
   }
 
   private buildAnswersPrompt(answers: Record<string, string | string[]>): string {
@@ -42,20 +33,45 @@ export class AiService {
   }
 
   private parseJsonResponse(raw: string): AiResponseDto {
+    let parsed: Record<string, unknown>;
+
     try {
       const json = raw.replace(/```json\n?|\n?```/g, '').trim();
-      const parsed = JSON.parse(json);
-      if (
-        Array.isArray(parsed.metrics) &&
-        parsed.metrics.length === 4 &&
-        parsed.personalInsight &&
-        typeof parsed.personalInsight.description === 'string'
-      ) {
-        return parsed as AiResponseDto;
-      }
+      parsed = JSON.parse(json);
     } catch {
-      // malformed — fallback below
+      this.logger.error('AI response is not valid JSON', { preview: raw.slice(0, 200) });
+      throw new ServiceUnavailableException('AI response validation failed');
     }
-    return FALLBACK_RESPONSE;
+
+    if (
+      !Array.isArray(parsed.metrics) ||
+      parsed.metrics.length !== 4 ||
+      !parsed.personalInsight ||
+      typeof (parsed.personalInsight as Record<string, unknown>).description !== 'string'
+    ) {
+      this.logger.error('AI response missing required fields', { preview: raw.slice(0, 200) });
+      throw new ServiceUnavailableException('AI response validation failed');
+    }
+
+    const result: AiResponseDto = {
+      metrics: parsed.metrics as AiResponseDto['metrics'],
+      personalInsight: parsed.personalInsight as AiResponseDto['personalInsight'],
+    };
+
+    if (Array.isArray(parsed.comparisonItems) && parsed.comparisonItems.length > 0) {
+      const validItems = (parsed.comparisonItems as unknown[]).filter(
+        (item): item is ComparisonItemDto =>
+          item !== null &&
+          typeof item === 'object' &&
+          typeof (item as Record<string, unknown>).label === 'string' &&
+          typeof (item as Record<string, unknown>).now === 'string' &&
+          typeof (item as Record<string, unknown>).goal === 'string',
+      );
+      if (validItems.length > 0) {
+        result.comparisonItems = validItems;
+      }
+    }
+
+    return result;
   }
 }
