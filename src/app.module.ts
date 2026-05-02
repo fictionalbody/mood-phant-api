@@ -28,6 +28,7 @@ import { ThoughtsModule } from './modules/thoughts/thoughts.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TimezoneMiddleware } from './common/middleware';
 import { AiModule } from './modules/ai/ai.module';
+import { OnboardingActivationsModule } from './modules/onboarding-activations/onboarding-activations.module';
 import { SubscribersModule } from './modules/subscribers/subscribers.module';
 import { UsersModule } from './modules/users/users.module';
 
@@ -95,7 +96,7 @@ import { UsersModule } from './modules/users/users.module';
     }),
     BullModule.forRootAsync({
       imports: [ConfigModule],
-      useFactory: async (configService: ConfigService) => ({
+      useFactory: (configService: ConfigService) => ({
         connection: {
           family: 0,
           url: configService.get('REDIS_URL'),
@@ -131,6 +132,7 @@ import { UsersModule } from './modules/users/users.module';
     NotificationModule,
     SubscribersModule,
     AiModule,
+    OnboardingActivationsModule,
   ],
   // controllers: [AppController],
   providers: [
