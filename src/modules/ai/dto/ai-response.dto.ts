@@ -12,7 +12,9 @@ import {
 import { Type } from 'class-transformer';
 
 export class ComparisonItemDto {
-  @ApiProperty({ description: 'Short label for the comparison dimension (2-4 words)' })
+  @ApiProperty({
+    description: 'Short label for the comparison dimension (2-4 words)',
+  })
   @IsString()
   @IsNotEmpty()
   label: string;
@@ -29,7 +31,9 @@ export class ComparisonItemDto {
 }
 
 export class MetricItemDto {
-  @ApiProperty({ description: 'Metric identifier (energy | clarity | resilience | balance)' })
+  @ApiProperty({
+    description: 'Metric identifier (energy | clarity | resilience | balance)',
+  })
   @IsString()
   @IsNotEmpty()
   id: string;
@@ -52,30 +56,43 @@ export class MetricItemDto {
 }
 
 export class PersonalInsightDto {
-  @ApiProperty({ description: 'Personalized insight paragraph (2-3 sentences)' })
+  @ApiProperty({
+    description: 'Personalized insight paragraph (2-3 sentences)',
+  })
   @IsString()
   @IsNotEmpty()
   description: string;
 }
 
 export class AiResponseDto {
-  @ApiPropertyOptional({ description: 'Short personalized title (optional, legacy)' })
+  @ApiPropertyOptional({
+    description: 'Short personalized title (optional, legacy)',
+  })
   @IsOptional()
   @IsString()
   title?: string;
 
-  @ApiProperty({ type: [MetricItemDto], description: 'Exactly 4 metrics: energy, clarity, resilience, balance' })
+  @ApiProperty({
+    type: [MetricItemDto],
+    description: 'Exactly 4 metrics: energy, clarity, resilience, balance',
+  })
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => MetricItemDto)
   metrics: MetricItemDto[];
 
-  @ApiProperty({ type: PersonalInsightDto, description: 'Personal insight paragraph' })
+  @ApiProperty({
+    type: PersonalInsightDto,
+    description: 'Personal insight paragraph',
+  })
   @ValidateNested()
   @Type(() => PersonalInsightDto)
   personalInsight: PersonalInsightDto;
 
-  @ApiPropertyOptional({ type: [ComparisonItemDto], description: 'Exactly 3 comparison rows: now vs goal state' })
+  @ApiPropertyOptional({
+    type: [ComparisonItemDto],
+    description: 'Exactly 3 comparison rows: now vs goal state',
+  })
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })

@@ -11,9 +11,56 @@ import {
 
 import { Subscriber } from './entities/subscriber.entity';
 import { UsersService } from '../users/users.service';
+import { OnboardingActivationsService } from '../onboarding-activations/onboarding-activations.service';
 import { PADDLE_CLIENT } from './paddle.provider';
 import { ROLES } from 'src/configs/roles.config';
-import { AUTH_PROVIDERS } from 'src/common/constants';
+
+enum SubscriptionStatus {
+  ACTIVE = 'active',
+  TRIALING = 'trialing',
+  CANCELED = 'canceled',
+}
+
+enum PaddleCustomDataKey {
+  ACTIVATION_ID = 'activationId',
+  USER_ID = 'userId',
+}
+
+enum SubscriptionCorrelationType {
+  ONBOARDING = 'onboarding',
+  AUTHENTICATED = 'authenticated',
+  MISSING = 'missing',
+  AMBIGUOUS = 'ambiguous',
+}
+
+const ACCESS_GRANTING_SUBSCRIPTION_STATUSES = new Set<string>([
+  SubscriptionStatus.ACTIVE,
+  SubscriptionStatus.TRIALING,
+]);
+
+type SubscriptionCorrelation =
+  | { type: SubscriptionCorrelationType.ONBOARDING; value: string }
+  | { type: SubscriptionCorrelationType.AUTHENTICATED; value: string }
+  | { type: SubscriptionCorrelationType.MISSING }
+  | { type: SubscriptionCorrelationType.AMBIGUOUS };
+
+type CorrelationHandler = (
+  data: SubscriptionCreatedNotification,
+  correlation: SubscriptionCorrelation,
+) => void | Promise<void>;
+
+type SubscriptionCreatedEvent = Extract<
+  EventEntity,
+  { eventType: EventName.SubscriptionCreated }
+>;
+type SubscriptionUpdatedEvent = Extract<
+  EventEntity,
+  { eventType: EventName.SubscriptionUpdated }
+>;
+type SubscriptionCanceledEvent = Extract<
+  EventEntity,
+  { eventType: EventName.SubscriptionCanceled }
+>;
 
 @Injectable()
 export class SubscribersService {
@@ -24,13 +71,16 @@ export class SubscribersService {
     private readonly subscriberRepo: EntityRepository<Subscriber>,
     private readonly em: EntityManager,
     private readonly usersService: UsersService,
+    private readonly onboardingActivationsService: OnboardingActivationsService,
     @Inject(PADDLE_CLIENT) private readonly paddle: Paddle,
   ) {}
 
   async getMySubscriber(userId: string) {
     return this.subscriberRepo.findOne({
       user: userId,
-      status: { $in: ['active', 'trialing'] },
+      status: {
+        $in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING],
+      },
     });
   }
 
@@ -49,30 +99,19 @@ export class SubscribersService {
   }
 
   async processWebhookEvent(eventData: EventEntity): Promise<void> {
-    switch (eventData.eventType) {
-      case EventName.SubscriptionCreated:
-        await this.handleSubscriptionCreated(eventData.data);
-        break;
-      case EventName.SubscriptionUpdated:
-        await this.handleSubscriptionUpdated(eventData.data);
-        break;
-      case EventName.SubscriptionCanceled:
-        await this.handleSubscriptionCanceled(eventData.data);
-        break;
-      default:
-        this.logger.log(`Unhandled event: ${eventData.eventType}`);
+    const handled = await this.tryHandleWebhookEvent(eventData);
+    if (!handled) {
+      this.logger.log(`Unhandled event: ${eventData.eventType}`);
     }
   }
 
   private async handleSubscriptionCreated(
     data: SubscriptionCreatedNotification,
-  ) {
-    const email: string | undefined =
-      typeof data.customData?.['email'] === 'string'
-        ? data.customData['email']
-        : undefined;
-    if (!email) {
-      this.logger.warn('No email in customData, skipping');
+  ): Promise<void> {
+    if (!this.grantsProductAccess(data.status)) {
+      this.logger.log(
+        `Ignoring subscription.created with non-active status ${data.status} (subscriptionId=${data.id})`,
+      );
       return;
     }
 
@@ -81,33 +120,193 @@ export class SubscribersService {
     });
     if (existing) return;
 
-    let user = await this.usersService.findByEmail(email);
+    const correlation = this.getSubscriptionCorrelation(data);
+    const handler = this.subscriptionCorrelationHandlers[correlation.type];
 
-    if (!user) {
-      user = await this.usersService.createUser({
-        email,
-        firstName: '',
-        lastName: '',
-        role: ROLES.USER_PREMIUM,
-        provider: AUTH_PROVIDERS.LOCAL,
-      });
-    } else {
-      await this.usersService.update(user.id, { role: ROLES.USER_PREMIUM });
+    await handler(data, correlation);
+  }
+
+  private async tryHandleWebhookEvent(
+    eventData: EventEntity,
+  ): Promise<boolean> {
+    if (this.isSubscriptionCreatedEvent(eventData)) {
+      await this.handleSubscriptionCreated(eventData.data);
+      return true;
     }
 
+    if (this.isSubscriptionUpdatedEvent(eventData)) {
+      await this.handleSubscriptionUpdated(eventData.data);
+      return true;
+    }
+
+    if (this.isSubscriptionCanceledEvent(eventData)) {
+      await this.handleSubscriptionCanceled(eventData.data);
+      return true;
+    }
+
+    return false;
+  }
+
+  private isSubscriptionCreatedEvent(
+    eventData: EventEntity,
+  ): eventData is SubscriptionCreatedEvent {
+    return eventData.eventType === EventName.SubscriptionCreated;
+  }
+
+  private isSubscriptionUpdatedEvent(
+    eventData: EventEntity,
+  ): eventData is SubscriptionUpdatedEvent {
+    return eventData.eventType === EventName.SubscriptionUpdated;
+  }
+
+  private isSubscriptionCanceledEvent(
+    eventData: EventEntity,
+  ): eventData is SubscriptionCanceledEvent {
+    return eventData.eventType === EventName.SubscriptionCanceled;
+  }
+
+  private readonly subscriptionCorrelationHandlers: Record<
+    SubscriptionCorrelationType,
+    CorrelationHandler
+  > = {
+    [SubscriptionCorrelationType.ONBOARDING]: async (data, correlation) => {
+      await this.processOnboardingSubscription(
+        data,
+        this.requireCorrelationValue(correlation),
+      );
+    },
+    [SubscriptionCorrelationType.AUTHENTICATED]: async (data, correlation) => {
+      await this.processTrustedAuthenticatedSubscription(
+        data,
+        this.requireCorrelationValue(correlation),
+      );
+    },
+    [SubscriptionCorrelationType.AMBIGUOUS]: (data) => {
+      this.logger.warn(
+        `Webhook has both activationId and userId — ambiguous, skipping for manual reconciliation (subscriptionId=${data.id})`,
+      );
+    },
+    [SubscriptionCorrelationType.MISSING]: (data) => {
+      this.logger.warn(
+        `Webhook has neither activationId nor userId — skipping for manual reconciliation (subscriptionId=${data.id})`,
+      );
+    },
+  };
+
+  private requireCorrelationValue(
+    correlation: SubscriptionCorrelation,
+  ): string {
+    if ('value' in correlation) return correlation.value;
+    throw new Error(`Correlation ${correlation.type} has no value`);
+  }
+
+  private grantsProductAccess(status: string): boolean {
+    return ACCESS_GRANTING_SUBSCRIPTION_STATUSES.has(status);
+  }
+
+  private getSubscriptionCorrelation(
+    data: SubscriptionCreatedNotification,
+  ): SubscriptionCorrelation {
+    const activationId = this.getCustomDataString(
+      data,
+      PaddleCustomDataKey.ACTIVATION_ID,
+    );
+    const userId = this.getCustomDataString(data, PaddleCustomDataKey.USER_ID);
+
+    if (activationId && userId) {
+      return { type: SubscriptionCorrelationType.AMBIGUOUS };
+    }
+    if (activationId) {
+      return {
+        type: SubscriptionCorrelationType.ONBOARDING,
+        value: activationId,
+      };
+    }
+    if (userId) {
+      return { type: SubscriptionCorrelationType.AUTHENTICATED, value: userId };
+    }
+    return { type: SubscriptionCorrelationType.MISSING };
+  }
+
+  private getCustomDataString(
+    data: SubscriptionCreatedNotification,
+    key: PaddleCustomDataKey,
+  ): string | undefined {
+    const customData: unknown = data.customData;
+    if (!this.isRecord(customData)) return undefined;
+
+    const value = customData[key];
+    return typeof value === 'string' && value.trim() ? value : undefined;
+  }
+
+  private isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null;
+  }
+
+  private async processOnboardingSubscription(
+    data: SubscriptionCreatedNotification,
+    activationId: string,
+  ): Promise<void> {
+    const result =
+      await this.onboardingActivationsService.markPaidFromSubscription(
+        activationId,
+      );
+
+    if (!result) return;
+
+    this.createSubscriberForUser(result.user.id, data);
+    await this.em.flush();
+
+    if (result.isNewUser) {
+      await this.onboardingActivationsService.trySendAndMarkActivationEmail(
+        activationId,
+      );
+    }
+
+    this.logger.log(
+      `Paid onboarding subscriber created for activation ${activationId}`,
+    );
+  }
+
+  private async processTrustedAuthenticatedSubscription(
+    data: SubscriptionCreatedNotification,
+    userId: string,
+  ): Promise<void> {
+    // Trusted means server-owned checkout metadata; current frontend checkout must
+    // preserve this invariant before this path is considered secure end-to-end.
+    const user = await this.usersService.findOne(userId);
+    if (!user) {
+      this.logger.warn(
+        `Webhook userId=${userId} not found — skipping for manual reconciliation (subscriptionId=${data.id})`,
+      );
+      return;
+    }
+
+    this.createSubscriberForUser(user.id, data);
+
+    await this.usersService.update(user.id, { role: ROLES.USER_PREMIUM });
+    await this.em.flush();
+
+    this.logger.log(
+      `Authenticated subscriber created for userId=${userId} (subscriptionId=${data.id})`,
+    );
+  }
+
+  private createSubscriberForUser(
+    userId: string,
+    data: SubscriptionCreatedNotification,
+  ): void {
     this.subscriberRepo.create({
-      user: user.id,
+      user: userId,
       paddleSubscriptionId: data.id,
       paddleCustomerId: data.customerId,
       status: data.status,
     });
-
-    await this.em.flush();
-
-    this.logger.log(`Subscriber created for ${email}`);
   }
 
-  private async handleSubscriptionUpdated(data: SubscriptionNotification) {
+  private async handleSubscriptionUpdated(
+    data: SubscriptionNotification,
+  ): Promise<void> {
     const subscriber = await this.subscriberRepo.findOne({
       paddleSubscriptionId: data.id,
     });
@@ -119,13 +318,15 @@ export class SubscribersService {
     this.logger.log(`Subscriber ${data.id} updated to ${data.status}`);
   }
 
-  private async handleSubscriptionCanceled(data: SubscriptionNotification) {
+  private async handleSubscriptionCanceled(
+    data: SubscriptionNotification,
+  ): Promise<void> {
     const subscriber = await this.subscriberRepo.findOne({
       paddleSubscriptionId: data.id,
     });
     if (!subscriber) return;
 
-    subscriber.status = 'canceled';
+    subscriber.status = SubscriptionStatus.CANCELED;
 
     const user = await this.usersService.findOne(
       typeof subscriber.user === 'string'

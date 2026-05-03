@@ -18,7 +18,11 @@ function IsValidAnswersMap(validationOptions?: ValidationOptions) {
       options: validationOptions,
       validator: {
         validate(value: unknown, _args: ValidationArguments): boolean {
-          if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+          if (
+            typeof value !== 'object' ||
+            value === null ||
+            Array.isArray(value)
+          ) {
             return false;
           }
           const entries = Object.entries(value as Record<string, unknown>);
@@ -27,7 +31,11 @@ function IsValidAnswersMap(validationOptions?: ValidationOptions) {
           }
           for (const [, val] of entries) {
             if (Array.isArray(val)) {
-              if (!val.every((v) => typeof v === 'string' && v.length <= MAX_STRING_LENGTH)) {
+              if (
+                !val.every(
+                  (v) => typeof v === 'string' && v.length <= MAX_STRING_LENGTH,
+                )
+              ) {
                 return false;
               }
             } else {

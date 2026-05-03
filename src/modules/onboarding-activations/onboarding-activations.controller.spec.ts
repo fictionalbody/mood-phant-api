@@ -8,6 +8,7 @@ import { OnboardingActivationResponseDto } from './dto/onboarding-activation-res
 const mockService = {
   create: jest.fn(),
   findStatus: jest.fn(),
+  createAuthSession: jest.fn(),
 };
 
 const buildResponse = (
@@ -20,6 +21,15 @@ const buildResponse = (
   updatedAt: new Date(),
   ...overrides,
 });
+
+const buildMockResponse = () => {
+  const res: any = {
+    cookie: jest.fn(),
+    status: jest.fn().mockReturnThis(),
+    json: jest.fn(),
+  };
+  return res;
+};
 
 describe('OnboardingActivationsController', () => {
   let controller: OnboardingActivationsController;
@@ -70,6 +80,38 @@ describe('OnboardingActivationsController', () => {
       expect(result.activationId).toBe('uuid-2');
       expect(result.status).toBe(OnboardingActivationStatus.PAID);
       expect(result).not.toHaveProperty('onboardingChoices');
+    });
+  });
+
+  describe('createAuthSession', () => {
+    it('sets refresh token cookie and returns 201 with access_token', async () => {
+      mockService.createAuthSession.mockResolvedValue({
+        access_token: 'at-xxx',
+        refresh_token: 'rt-xxx',
+      });
+      const res = buildMockResponse();
+
+      await controller.createAuthSession('uuid-1', res);
+
+      expect(mockService.createAuthSession).toHaveBeenCalledWith('uuid-1');
+      expect(res.cookie).toHaveBeenCalledWith(
+        expect.any(String),
+        'rt-xxx',
+        expect.objectContaining({ httpOnly: true }),
+      );
+      expect(res.status).toHaveBeenCalledWith(201);
+      expect(res.json).toHaveBeenCalledWith({ access_token: 'at-xxx' });
+    });
+
+    it('propagates service exceptions without swallowing them', async () => {
+      mockService.createAuthSession.mockRejectedValue(
+        new Error('Activation not found'),
+      );
+      const res = buildMockResponse();
+
+      await expect(
+        controller.createAuthSession('uuid-1', res),
+      ).rejects.toThrow('Activation not found');
     });
   });
 });

@@ -40,6 +40,6 @@ import { UsersModule } from '../users/users.module';
     GoogleStrategy,
     OAuthService,
   ],
-  exports: [JwtModule],
+  exports: [AuthService, JwtModule],
 })
 export class AuthModule {}

@@ -9,7 +9,9 @@ export class GeminiProvider implements IAiProvider {
   private readonly modelName: string;
 
   constructor(private readonly config: ConfigService) {
-    this.client = new GoogleGenerativeAI(config.getOrThrow<string>('GEMINI_API_KEY'));
+    this.client = new GoogleGenerativeAI(
+      config.getOrThrow<string>('GEMINI_API_KEY'),
+    );
     this.modelName = config.get<string>('GEMINI_MODEL', 'gemini-2.5-flash');
   }
 

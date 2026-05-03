@@ -39,6 +39,18 @@ export class EmailService {
     });
   }
 
+  async sendSubscriptionActivatedEmail(email: string) {
+    await this.transporter.sendMail({
+      from: this.configService.get('EMAIL_FROM'),
+      to: email,
+      subject: 'Your MoodPhant subscription is active',
+      html: `<h1>Welcome to MoodPhant!</h1>
+        <p>Your subscription is now active. You can sign in at any time using your email address and the password recovery flow.</p>
+        <p>Thank you for joining MoodPhant.</p>
+        <p>MoodPhant Team</p>`,
+    });
+  }
+
   async sendOtpEmail(email: string, otp: string) {
     await this.transporter.sendMail({
       from: this.configService.get('EMAIL_FROM'),

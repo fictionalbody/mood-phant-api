@@ -1,4 +1,9 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  GoneException,
+  NotFoundException,
+} from '@nestjs/common';
 import type { EntityRepository } from '@mikro-orm/core';
 import type { EntityManager } from '@mikro-orm/postgresql';
 
@@ -7,6 +12,8 @@ import { OnboardingActivation } from './entities/onboarding-activation.entity';
 import { OnboardingActivationStatus } from './interfaces/onboarding-activation-status.interface';
 import { OnboardingActivationResponseDto } from './dto/onboarding-activation-response.dto';
 import { UsersService } from '../users/users.service';
+import { AuthService } from '../auth/auth.service';
+import { EmailService } from '../notification/email.service';
 
 const mockRepo = {
   create: jest.fn(),
@@ -19,6 +26,30 @@ const mockEm = {
 
 const mockUsersService = {
   findByEmail: jest.fn(),
+  createUser: jest.fn(),
+};
+
+const mockAuthService = {
+  issueTokens: jest.fn(),
+};
+
+const mockEmailService = {
+  sendSubscriptionActivatedEmail: jest.fn(),
+};
+
+const buildActivation = (
+  overrides: Partial<OnboardingActivation> = {},
+): OnboardingActivation => {
+  const now = new Date();
+  return {
+    id: 'uuid-1',
+    email: 'user@example.com',
+    status: OnboardingActivationStatus.CREATED,
+    onboardingChoices: {},
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  } as OnboardingActivation;
 };
 
 describe('OnboardingActivationsService', () => {
@@ -30,6 +61,8 @@ describe('OnboardingActivationsService', () => {
       mockRepo as unknown as EntityRepository<OnboardingActivation>,
       mockEm as unknown as EntityManager,
       mockUsersService as unknown as UsersService,
+      mockAuthService as unknown as AuthService,
+      mockEmailService as unknown as EmailService,
     );
   });
 
@@ -136,6 +169,250 @@ describe('OnboardingActivationsService', () => {
       await expect(service.findStatus('non-existent-uuid')).rejects.toThrow(
         NotFoundException,
       );
+    });
+  });
+
+  describe('markPaidFromSubscription', () => {
+    it('returns null when activation is not found', async () => {
+      mockRepo.findOne.mockResolvedValue(null);
+
+      const result = await service.markPaidFromSubscription('unknown-id');
+
+      expect(result).toBeNull();
+    });
+
+    it('returns existing user idempotently when activation is already PAID and linked', async () => {
+      const user = { id: 'user-1', email: 'paid@example.com' };
+      const activation = buildActivation({
+        status: OnboardingActivationStatus.PAID,
+        user: user as any,
+      });
+      mockRepo.findOne.mockResolvedValue(activation);
+
+      const result = await service.markPaidFromSubscription('uuid-1');
+
+      expect(result).toEqual({ user, isNewUser: false });
+      expect(mockUsersService.createUser).not.toHaveBeenCalled();
+      expect(mockEm.flush).not.toHaveBeenCalled();
+    });
+
+    it('returns null when activation status is not CREATED (e.g. SUPERSEDED)', async () => {
+      const activation = buildActivation({
+        status: OnboardingActivationStatus.SUPERSEDED,
+      });
+      mockRepo.findOne.mockResolvedValue(activation);
+
+      const result = await service.markPaidFromSubscription('uuid-1');
+
+      expect(result).toBeNull();
+      expect(mockUsersService.createUser).not.toHaveBeenCalled();
+    });
+
+    it('returns null when email already has a registered account', async () => {
+      const activation = buildActivation({
+        status: OnboardingActivationStatus.CREATED,
+        email: 'taken@example.com',
+      });
+      mockRepo.findOne.mockResolvedValue(activation);
+      mockUsersService.findByEmail.mockResolvedValue({ id: 'other-user' });
+
+      const result = await service.markPaidFromSubscription('uuid-1');
+
+      expect(result).toBeNull();
+      expect(mockUsersService.createUser).not.toHaveBeenCalled();
+    });
+
+    it('creates user, marks activation paid, flushes, and returns isNewUser=true', async () => {
+      const activation = buildActivation({
+        status: OnboardingActivationStatus.CREATED,
+        email: 'new@example.com',
+      });
+      const createdUser = { id: 'new-user', email: 'new@example.com' };
+      mockRepo.findOne.mockResolvedValue(activation);
+      mockUsersService.findByEmail.mockResolvedValue(null);
+      mockUsersService.createUser.mockResolvedValue(createdUser);
+      mockEm.flush.mockResolvedValue(undefined);
+
+      const result = await service.markPaidFromSubscription('uuid-1');
+
+      expect(mockUsersService.createUser).toHaveBeenCalledWith(
+        expect.objectContaining({ email: 'new@example.com' }),
+      );
+      expect(activation.status).toBe(OnboardingActivationStatus.PAID);
+      expect(activation.user).toBe(createdUser);
+      expect(activation.paidAt).toBeInstanceOf(Date);
+      expect(mockEm.flush).toHaveBeenCalled();
+      expect(result).toEqual({ user: createdUser, isNewUser: true });
+    });
+  });
+
+  describe('trySendAndMarkActivationEmail', () => {
+    it('does nothing when activation is not found', async () => {
+      mockRepo.findOne.mockResolvedValue(null);
+
+      await service.trySendAndMarkActivationEmail('uuid-x');
+
+      expect(mockEmailService.sendSubscriptionActivatedEmail).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when activation already has accessEmailSentAt', async () => {
+      const activation = buildActivation({
+        accessEmailSentAt: new Date(),
+      });
+      mockRepo.findOne.mockResolvedValue(activation);
+
+      await service.trySendAndMarkActivationEmail('uuid-1');
+
+      expect(mockEmailService.sendSubscriptionActivatedEmail).not.toHaveBeenCalled();
+    });
+
+    it('sends activation email and records timestamp on success', async () => {
+      const activation = buildActivation({ accessEmailSentAt: undefined });
+      mockRepo.findOne.mockResolvedValue(activation);
+      mockEmailService.sendSubscriptionActivatedEmail.mockResolvedValue(
+        undefined,
+      );
+      mockEm.flush.mockResolvedValue(undefined);
+
+      await service.trySendAndMarkActivationEmail('uuid-1');
+
+      expect(mockEmailService.sendSubscriptionActivatedEmail).toHaveBeenCalledWith(
+        activation.email,
+      );
+      expect(activation.accessEmailSentAt).toBeInstanceOf(Date);
+      expect(mockEm.flush).toHaveBeenCalled();
+    });
+
+    it('swallows email send errors without rethrowing', async () => {
+      const activation = buildActivation({ accessEmailSentAt: undefined });
+      mockRepo.findOne.mockResolvedValue(activation);
+      mockEmailService.sendSubscriptionActivatedEmail.mockRejectedValue(
+        new Error('SMTP failure'),
+      );
+
+      await expect(
+        service.trySendAndMarkActivationEmail('uuid-1'),
+      ).resolves.toBeUndefined();
+      expect(activation.accessEmailSentAt).toBeUndefined();
+    });
+  });
+
+  describe('createAuthSession', () => {
+    it('throws NotFoundException when activation is not found', async () => {
+      mockRepo.findOne.mockResolvedValue(null);
+
+      await expect(service.createAuthSession('uuid-x')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('throws ConflictException with activation_already_claimed when already CLAIMED', async () => {
+      const activation = buildActivation({
+        status: OnboardingActivationStatus.CLAIMED,
+        user: { id: 'user-1' } as any,
+        paidAt: new Date(),
+      });
+      mockRepo.findOne.mockResolvedValue(activation);
+
+      await expect(service.createAuthSession('uuid-1')).rejects.toThrow(
+        ConflictException,
+      );
+      await expect(service.createAuthSession('uuid-1')).rejects.toMatchObject({
+        response: { code: 'activation_already_claimed' },
+      });
+    });
+
+    it('throws BadRequestException with activation_not_paid when status is CREATED', async () => {
+      const activation = buildActivation({
+        status: OnboardingActivationStatus.CREATED,
+      });
+      mockRepo.findOne.mockResolvedValue(activation);
+
+      await expect(service.createAuthSession('uuid-1')).rejects.toThrow(
+        BadRequestException,
+      );
+      await expect(service.createAuthSession('uuid-1')).rejects.toMatchObject({
+        response: { code: 'activation_not_paid' },
+      });
+    });
+
+    it('throws BadRequestException with activation_no_user when PAID but no user linked', async () => {
+      const activation = buildActivation({
+        status: OnboardingActivationStatus.PAID,
+        user: undefined,
+        paidAt: new Date(),
+      });
+      mockRepo.findOne.mockResolvedValue(activation);
+
+      await expect(service.createAuthSession('uuid-1')).rejects.toMatchObject({
+        response: { code: 'activation_no_user' },
+      });
+    });
+
+    it('throws BadRequestException with activation_no_paid_at when PAID but missing paidAt', async () => {
+      const activation = buildActivation({
+        status: OnboardingActivationStatus.PAID,
+        user: { id: 'user-1' } as any,
+        paidAt: undefined,
+      });
+      mockRepo.findOne.mockResolvedValue(activation);
+
+      await expect(service.createAuthSession('uuid-1')).rejects.toMatchObject({
+        response: { code: 'activation_no_paid_at' },
+      });
+    });
+
+    it('throws GoneException with activation_expired when paidAt is more than 1 day ago', async () => {
+      const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+      const activation = buildActivation({
+        status: OnboardingActivationStatus.PAID,
+        user: { id: 'user-1' } as any,
+        paidAt: twoDaysAgo,
+      });
+      mockRepo.findOne.mockResolvedValue(activation);
+
+      await expect(service.createAuthSession('uuid-1')).rejects.toThrow(
+        GoneException,
+      );
+      await expect(service.createAuthSession('uuid-1')).rejects.toMatchObject({
+        response: { code: 'activation_expired' },
+      });
+    });
+
+    it('issues tokens, marks activation CLAIMED, flushes, and returns tokens', async () => {
+      const user = {
+        id: 'user-1',
+        email: 'user@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        role: 'user_premium',
+        provider: 'local',
+        providerId: null,
+      };
+      const activation = buildActivation({
+        status: OnboardingActivationStatus.PAID,
+        user: user as any,
+        paidAt: new Date(),
+      });
+      mockRepo.findOne.mockResolvedValue(activation);
+      mockAuthService.issueTokens.mockResolvedValue({
+        access_token: 'at-xxx',
+        refresh_token: 'rt-xxx',
+      });
+      mockEm.flush.mockResolvedValue(undefined);
+
+      const tokens = await service.createAuthSession('uuid-1');
+
+      expect(mockAuthService.issueTokens).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'user-1', email: 'user@example.com' }),
+      );
+      expect(activation.status).toBe(OnboardingActivationStatus.CLAIMED);
+      expect(activation.claimedAt).toBeInstanceOf(Date);
+      expect(mockEm.flush).toHaveBeenCalled();
+      expect(tokens).toEqual({
+        access_token: 'at-xxx',
+        refresh_token: 'rt-xxx',
+      });
     });
   });
 });

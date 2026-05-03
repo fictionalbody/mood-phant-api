@@ -5,7 +5,9 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Res,
 } from '@nestjs/common';
+import { Response } from 'express';
 import {
   ApiCreatedResponse,
   ApiOkResponse,
@@ -15,6 +17,8 @@ import {
 
 import { Public } from 'src/common/decorators/public.decorator';
 import { SkipUserThrottle } from 'src/common/decorators/skip-user-throttler.decorator';
+import { AuthResponseDto } from '../auth/dto/auth-response.dto';
+import { setRefreshTokenCookie } from '../auth/auth-cookie.util';
 import { OnboardingActivationsService } from './onboarding-activations.service';
 import { CreateOnboardingActivationDto } from './dto/create-onboarding-activation.dto';
 import { OnboardingActivationResponseDto } from './dto/onboarding-activation-response.dto';
@@ -46,5 +50,21 @@ export class OnboardingActivationsController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<OnboardingActivationResponseDto> {
     return this.onboardingActivationsService.findStatus(id);
+  }
+
+  @Public()
+  @SkipUserThrottle()
+  @ApiOperation({ operationId: 'createOnboardingActivationAuthSession' })
+  @ApiCreatedResponse({ type: AuthResponseDto })
+  @Post(':id/auth-session')
+  async createAuthSession(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const { access_token, refresh_token } =
+      await this.onboardingActivationsService.createAuthSession(id);
+
+    setRefreshTokenCookie(res, refresh_token);
+    res.status(201).json({ access_token });
   }
 }

@@ -105,6 +105,12 @@ Before marking any task as done:
 2. Fix ALL TypeScript errors found, even pre-existing ones in touched files
 3. Never skip type errors as "pre-existing and unrelated"
 
+## Database Migration Safety
+
+- Do not run database migration/apply/destructive schema commands without explicit approval for that exact command.
+- This includes `pnpm migration:up`, `pnpm migration:down`, `mikro-orm migration:up`, `mikro-orm migration:down`, schema update/drop commands, manual `DROP`/`ALTER` SQL, and editing migration history tables.
+- Creating migration files with `pnpm migration:create` is allowed when needed, but applying or reverting them requires separate approval.
+
 ## Conventions
 
 - All code, comments, and documentation in English

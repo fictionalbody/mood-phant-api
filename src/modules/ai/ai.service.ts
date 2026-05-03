@@ -1,4 +1,9 @@
-import { Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { AI_PROVIDER, IAiProvider } from './interfaces/ai-provider.interface';
 import { AiResponseDto, ComparisonItemDto } from './dto/ai-response.dto';
 import { ONBOARDING_FEEDBACK_SYSTEM_PROMPT } from './prompts/onboarding-feedback.prompt';
@@ -16,7 +21,10 @@ export class AiService {
 
     let raw: string;
     try {
-      raw = await this.provider.generate(prompt, ONBOARDING_FEEDBACK_SYSTEM_PROMPT);
+      raw = await this.provider.generate(
+        prompt,
+        ONBOARDING_FEEDBACK_SYSTEM_PROMPT,
+      );
     } catch (err) {
       this.logger.error('AI provider request failed', err);
       throw new ServiceUnavailableException('AI provider unavailable');
@@ -25,9 +33,13 @@ export class AiService {
     return this.parseJsonResponse(raw);
   }
 
-  private buildAnswersPrompt(answers: Record<string, string | string[]>): string {
+  private buildAnswersPrompt(
+    answers: Record<string, string | string[]>,
+  ): string {
     const lines = Object.entries(answers)
-      .map(([key, val]) => `${key}: ${Array.isArray(val) ? val.join(', ') : val}`)
+      .map(
+        ([key, val]) => `${key}: ${Array.isArray(val) ? val.join(', ') : val}`,
+      )
       .join('\n');
     return `User onboarding answers:\n${lines}`;
   }
@@ -39,7 +51,9 @@ export class AiService {
       const json = raw.replace(/```json\n?|\n?```/g, '').trim();
       parsed = JSON.parse(json);
     } catch {
-      this.logger.error('AI response is not valid JSON', { preview: raw.slice(0, 200) });
+      this.logger.error('AI response is not valid JSON', {
+        preview: raw.slice(0, 200),
+      });
       throw new ServiceUnavailableException('AI response validation failed');
     }
 
@@ -47,18 +61,25 @@ export class AiService {
       !Array.isArray(parsed.metrics) ||
       parsed.metrics.length !== 4 ||
       !parsed.personalInsight ||
-      typeof (parsed.personalInsight as Record<string, unknown>).description !== 'string'
+      typeof (parsed.personalInsight as Record<string, unknown>).description !==
+        'string'
     ) {
-      this.logger.error('AI response missing required fields', { preview: raw.slice(0, 200) });
+      this.logger.error('AI response missing required fields', {
+        preview: raw.slice(0, 200),
+      });
       throw new ServiceUnavailableException('AI response validation failed');
     }
 
     const result: AiResponseDto = {
       metrics: parsed.metrics as AiResponseDto['metrics'],
-      personalInsight: parsed.personalInsight as AiResponseDto['personalInsight'],
+      personalInsight:
+        parsed.personalInsight as AiResponseDto['personalInsight'],
     };
 
-    if (Array.isArray(parsed.comparisonItems) && parsed.comparisonItems.length > 0) {
+    if (
+      Array.isArray(parsed.comparisonItems) &&
+      parsed.comparisonItems.length > 0
+    ) {
       const validItems = (parsed.comparisonItems as unknown[]).filter(
         (item): item is ComparisonItemDto =>
           item !== null &&

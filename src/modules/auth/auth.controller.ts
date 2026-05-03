@@ -31,6 +31,7 @@ import { LoginUserDto } from './dto/login-user.dto';
 import { AuthResponseDto } from './dto/auth-response.dto';
 import { RefreshResponseDto } from './dto/refresh-response.dto';
 import { UpdatePasswordDto } from './dto/update-password.dto';
+import { setRefreshTokenCookie } from './auth-cookie.util';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -46,7 +47,7 @@ export class AuthController {
     const { access_token, refresh_token } =
       await this.authService.register(body);
 
-    this.setRefreshTokenCookie(res, refresh_token);
+    setRefreshTokenCookie(res, refresh_token);
 
     return res.json({ access_token });
   }
@@ -66,7 +67,7 @@ export class AuthController {
       req.user,
     );
 
-    this.setRefreshTokenCookie(res, refresh_token);
+    setRefreshTokenCookie(res, refresh_token);
     return res.json({ access_token });
   }
 
@@ -76,20 +77,30 @@ export class AuthController {
   @SkipUserThrottle()
   @Post('refresh')
   async refresh(@Req() req: Request, @Res() res: Response) {
-    const refreshToken = req.cookies.refresh_token;
+    const rawRefreshToken = req.cookies[
+      JWT_REFRESH_CONFIG.cookieName
+    ] as unknown;
+    const refreshToken =
+      typeof rawRefreshToken === 'string' ? rawRefreshToken : undefined;
 
     if (!refreshToken) throw new UnauthorizedException('Refresh token missing');
 
     const tokens = await this.authService.refreshTokens(refreshToken);
 
-    this.setRefreshTokenCookie(res, tokens.refresh_token);
+    setRefreshTokenCookie(res, tokens.refresh_token);
     return res.json({ access_token: tokens.access_token });
   }
 
   @ApiOperation({ operationId: 'logout' })
   @Post('logout')
   async logout(@Req() req: Request, @Res() res: Response) {
-    await this.authService.logout(req.cookies.refresh_token);
+    const rawRefreshToken = req.cookies[
+      JWT_REFRESH_CONFIG.cookieName
+    ] as unknown;
+    const refreshToken =
+      typeof rawRefreshToken === 'string' ? rawRefreshToken : undefined;
+
+    await this.authService.logout(refreshToken ?? '');
 
     res.clearCookie(JWT_REFRESH_CONFIG.cookieName, {
       httpOnly: true,
@@ -112,7 +123,7 @@ export class AuthController {
       const { access_token, refresh_token } =
         await this.authService.verifyEmail(token);
 
-      this.setRefreshTokenCookie(res, refresh_token);
+      setRefreshTokenCookie(res, refresh_token);
 
       return res.json({ access_token });
     } catch (error) {
@@ -135,17 +146,8 @@ export class AuthController {
   ) {
     const tokens = await this.authService.updatePassword(user, body);
 
-    this.setRefreshTokenCookie(res, tokens.refresh_token);
+    setRefreshTokenCookie(res, tokens.refresh_token);
 
     return res.json({ access_token: tokens.access_token });
-  }
-
-  private setRefreshTokenCookie(res: Response, token: string) {
-    res.cookie(JWT_REFRESH_CONFIG.cookieName, token, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'none',
-      maxAge: JWT_REFRESH_CONFIG.expiresIn,
-    });
   }
 }
