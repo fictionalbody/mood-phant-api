@@ -1,12 +1,13 @@
 import {
+  Body,
   Controller,
   Get,
-  Post,
-  Body,
   Param,
+  Patch,
+  Post,
   Req,
   Query,
-  Patch,
+  UseGuards,
 } from '@nestjs/common';
 import { MoodsService } from './moods.service';
 import { CreateMoodDto } from './dto/create-mood.dto';
@@ -23,9 +24,11 @@ import { MoodFindAllDto } from './dto/find-all-mood.dto';
 import { ApiTimezoneHeader } from 'src/common/decorators';
 import { UpdateMoodDto } from './dto/update-mood.dto';
 import { FindAllMoodQuery } from './dto/find-all-mood-query.dto';
+import { ActiveSubscriptionGuard } from '../subscribers/guards/active-subscription.guard';
 
 @ApiTimezoneHeader()
 @ApiBearerAuth()
+@UseGuards(ActiveSubscriptionGuard)
 @Controller('moods')
 export class MoodsController {
   constructor(private readonly moodsService: MoodsService) {}

@@ -4,6 +4,12 @@
 
 Paddle Billing integration for subscription management. Webhooks handled via `SubscribersModule`.
 
+## Product API access (Phase 3)
+
+- **Opt-in guard:** `ActiveSubscriptionGuard` is applied only to product-facing routes (moods, thoughts, emotions, feelings, statistics, dictionaries, `GET /users/:id/entries`, and `POST /notification/push/test`). It queries the **`subscribers` table**: access is granted only when a row exists for the user with **`status` equal to `active` or `trialing`** — **not from JWT role alone**.
+- **`SubscribersService.ensureProductAccess(userId)`** centralizes this check; responses use **`403 Forbidden`** when no granting subscription exists.
+- **Excluded from guard** (inactive subscribers still allowed): onboarding (`@Public`), auth (including logout / refresh / password flows), OTP, `GET/PATCH /users/:id` (profile), `GET subscribers/me`, `POST subscribers/manage`, webhook handler, AI onboarding (`@Public`).
+
 ## Payment Flow
 
 1. Frontend opens Paddle checkout via `paddle.Checkout.open()`

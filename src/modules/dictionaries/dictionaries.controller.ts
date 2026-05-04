@@ -1,11 +1,13 @@
 import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, UseGuards } from '@nestjs/common';
 
 import { DictionaryDto } from './dto/dictionary.dto';
 import { EmotionsService } from '../emotions/emotions.service';
 import { FeelingsService } from '../feelings/feelings.service';
+import { ActiveSubscriptionGuard } from '../subscribers/guards/active-subscription.guard';
 
 @ApiBearerAuth()
+@UseGuards(ActiveSubscriptionGuard)
 @Controller('dictionaries')
 export class DictionariesController {
   constructor(

@@ -1,9 +1,10 @@
-import { Body, Controller, Post, Req } from '@nestjs/common';
+import { Body, Controller, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { Public, Roles, SkipUserThrottle } from 'src/common/decorators';
 import { PushService } from './push.service';
 import { PushSubscriptionDto } from './dto';
 import { ROLES } from 'src/configs';
+import { ActiveSubscriptionGuard } from '../../../subscribers/guards/active-subscription.guard';
 
 @Controller('notification/push')
 export class PushController {
@@ -20,6 +21,7 @@ export class PushController {
 
   @ApiBearerAuth()
   @Roles(ROLES.ADMIN)
+  @UseGuards(ActiveSubscriptionGuard)
   @Post('test')
   async testPush() {
     await this.pushService.sendDailyNotificationsAt10UTC();

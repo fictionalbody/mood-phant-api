@@ -1,4 +1,10 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@mikro-orm/nestjs';
 import { EntityManager, EntityRepository } from '@mikro-orm/postgresql';
 import {
@@ -82,6 +88,16 @@ export class SubscribersService {
         $in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING],
       },
     });
+  }
+
+  async ensureProductAccess(userId: string): Promise<void> {
+    const subscriber = await this.getMySubscriber(userId);
+    if (!subscriber) {
+      throw new ForbiddenException({
+        message: 'Active or trialing subscription required',
+        code: 'subscription_inactive',
+      });
+    }
   }
 
   async getManageUrl(userId: string) {

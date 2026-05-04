@@ -1,4 +1,8 @@
+import { EntityManager } from '@mikro-orm/postgresql';
+import { getRepositoryToken } from '@mikro-orm/nestjs';
 import { Test, TestingModule } from '@nestjs/testing';
+
+import { Thought } from './entities/thought.entity';
 import { ThoughtsService } from './thoughts.service';
 
 describe('ThoughtsService', () => {
@@ -6,7 +10,11 @@ describe('ThoughtsService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [ThoughtsService],
+      providers: [
+        ThoughtsService,
+        { provide: getRepositoryToken(Thought), useValue: {} },
+        { provide: EntityManager, useValue: {} },
+      ],
     }).compile();
 
     service = module.get<ThoughtsService>(ThoughtsService);

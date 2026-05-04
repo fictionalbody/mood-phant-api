@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Req } from '@nestjs/common';
+import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiExtraModels,
@@ -9,7 +9,10 @@ import { HttpRequest } from 'src/common/interfaces';
 import { EmotionsService } from './emotions.service';
 import { FrequentEmotionDto, FrequentEmotionsQueryDto } from './dto';
 
+import { ActiveSubscriptionGuard } from '../subscribers/guards/active-subscription.guard';
+
 @ApiBearerAuth()
+@UseGuards(ActiveSubscriptionGuard)
 @Controller('emotions/statistics')
 export class EmotionStatisticsController {
   constructor(private readonly emotionsService: EmotionsService) {}

@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -19,6 +20,8 @@ import {
 import { ResourceOwner } from 'src/common/decorators';
 import { DateRangeQueryDto } from 'src/common/dto';
 import { ResponseUserEntriesDto } from './dto';
+
+import { ActiveSubscriptionGuard } from '../subscribers/guards/active-subscription.guard';
 
 @ApiBearerAuth()
 @ApiTags('Users')
@@ -47,6 +50,7 @@ export class UsersController {
   })
   @ApiExtraModels(DateRangeQueryDto)
   @ResourceOwner()
+  @UseGuards(ActiveSubscriptionGuard)
   @Get(':id/entries')
   async getUserWithEntitiesByPeriod(
     @Param('id') id: string,

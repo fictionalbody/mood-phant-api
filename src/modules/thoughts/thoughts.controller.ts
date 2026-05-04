@@ -1,12 +1,13 @@
 import {
+  Body,
   Controller,
   Get,
-  Post,
-  Body,
-  Patch,
   Param,
+  Patch,
+  Post,
   Req,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ThoughtsService } from './thoughts.service';
 import { CreateThoughtDto } from './dto/create-thought.dto';
@@ -20,9 +21,11 @@ import { ThoughtDto, ThoughtListDto, UpdateThoughtDto } from './dto';
 import { HttpRequest } from 'src/common/interfaces';
 import { PaginatedQueryDto } from 'src/common/dto';
 import { ApiTimezoneHeader } from 'src/common/decorators';
+import { ActiveSubscriptionGuard } from '../subscribers/guards/active-subscription.guard';
 
 @ApiTimezoneHeader()
 @ApiBearerAuth()
+@UseGuards(ActiveSubscriptionGuard)
 @Controller('thoughts')
 export class ThoughtsController {
   constructor(private readonly thoughtsService: ThoughtsService) {}

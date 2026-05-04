@@ -1,4 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
+
+import { ActiveSubscriptionGuard } from '../subscribers/guards/active-subscription.guard';
 import { ThoughtsController } from './thoughts.controller';
 import { ThoughtsService } from './thoughts.service';
 
@@ -8,8 +10,11 @@ describe('ThoughtsController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ThoughtsController],
-      providers: [ThoughtsService],
-    }).compile();
+      providers: [{ provide: ThoughtsService, useValue: {} }],
+    })
+      .overrideGuard(ActiveSubscriptionGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get<ThoughtsController>(ThoughtsController);
   });

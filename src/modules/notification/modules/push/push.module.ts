@@ -6,9 +6,11 @@ import { PushService } from './push.service';
 import { PushSubscription } from './entities/push-subscription.entity';
 import { QUEUES_KEY } from 'src/common/constants';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
+import { SubscribersModule } from '../../../subscribers/subscribers.module';
 
 @Module({
   imports: [
+    SubscribersModule,
     MikroOrmModule.forFeature([PushSubscription]),
     BullModule.registerQueue({
       name: QUEUES_KEY.PUSH_NOTIFICATION_DAILY,

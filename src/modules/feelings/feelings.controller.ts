@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Req, Get, Query, Put } from '@nestjs/common';
+import { Controller, Post, Body, Req, Get, Query, Put, UseGuards } from '@nestjs/common';
 import { FeelingsService } from './feelings.service';
 import {
   ApiBearerAuth,
@@ -10,8 +10,10 @@ import { PaginatedQueryDto } from 'src/common/dto';
 import { CreateFeelingsDto, FeelingDto } from './dto';
 import { HttpRequest } from 'src/common/interfaces';
 import { FeelingFindAllDto } from './dto/find-all-feelings.dto';
+import { ActiveSubscriptionGuard } from '../subscribers/guards/active-subscription.guard';
 
 @ApiBearerAuth()
+@UseGuards(ActiveSubscriptionGuard)
 @Controller('feelings')
 export class FeelingsController {
   constructor(private readonly feelingsService: FeelingsService) {}

@@ -1,6 +1,7 @@
 import type { EntityManager, EntityRepository } from '@mikro-orm/postgresql';
 import type { Paddle } from '@paddle/paddle-node-sdk';
 import { EventName } from '@paddle/paddle-node-sdk';
+import { ForbiddenException } from '@nestjs/common';
 
 import { SubscribersService } from './subscribers.service';
 import { Subscriber } from './entities/subscriber.entity';
@@ -342,6 +343,33 @@ describe('SubscribersService', () => {
       await service.processWebhookEvent(event as any);
 
       expect(mockEm.flush).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('ensureProductAccess', () => {
+    it('allows when subscriber is active', async () => {
+      mockSubscriberRepo.findOne.mockResolvedValue({
+        paddleSubscriptionId: 'sub-x',
+      });
+      await expect(service.ensureProductAccess('user-1')).resolves.toBeUndefined();
+
+      expect(mockSubscriberRepo.findOne).toHaveBeenCalledWith({
+        user: 'user-1',
+        status: { $in: ['active', 'trialing'] },
+      });
+    });
+
+    it('allows when subscriber is trialing', async () => {
+      mockSubscriberRepo.findOne.mockResolvedValue({});
+      await expect(service.ensureProductAccess('user-1')).resolves.toBeUndefined();
+    });
+
+    it('throws when no granting subscription exists', async () => {
+      mockSubscriberRepo.findOne.mockResolvedValue(null);
+
+      await expect(service.ensureProductAccess('user-1')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
     });
   });
 });

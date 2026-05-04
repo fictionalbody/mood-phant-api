@@ -6,8 +6,13 @@ import { EmotionsService } from './emotions.service';
 import { Module } from '@nestjs/common';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 
+import { SubscribersModule } from '../subscribers/subscribers.module';
+
 @Module({
-  imports: [MikroOrmModule.forFeature([Emotion, EmotionDict])],
+  imports: [
+    MikroOrmModule.forFeature([Emotion, EmotionDict]),
+    SubscribersModule,
+  ],
   controllers: [EmotionsController, EmotionStatisticsController],
   providers: [EmotionsService],
   exports: [EmotionsService],
