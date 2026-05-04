@@ -8,17 +8,38 @@ Paddle Billing integration for subscription management. Webhooks handled via `Su
 
 1. Frontend opens Paddle checkout via `paddle.Checkout.open()`
 2. User pays → Paddle fires `subscription.created` webhook
-3. Backend creates `Subscriber` record and upgrades user role to `user_premium`
+3. Backend correlates the event (see **Webhook correlation** below), then creates or updates the `Subscriber` and sets the user role to `user_premium` when applicable
 4. On cancel → user role reverted to `user`
+
+### Paid onboarding (Phase 2)
+
+For checkout started from **onboarding**, the client should pass `activationId` in Paddle **`customData`** (and the locked email in checkout as today). After a successful `subscription.created` in `active` or `trialing` status, the backend marks the activation paid/ready, creates the user when needed (`password = null`), attaches the subscriber, and sends the **informational** first-subscription email (no login links or tokens).
+
+The app then obtains a normal session by calling:
+
+`POST /api/v1.0/onboarding-activations/:id/auth-session`
+
+which returns an access token and sets the **httpOnly refresh cookie** (same cookie policy as `auth` login/register).
 
 ## Webhook Handling
 
 Endpoint: `POST /api/v1.0/subscribers/webhook` (public, validated by `PaddleWebhookGuard`)
 
 Handled events:
-- `subscription.created` → create subscriber + upgrade user role
+- `subscription.created` → if status is `active` or `trialing`, resolve correlation from `customData`, then create subscriber + upgrade role (onboarding path goes through `OnboardingActivationsService` first)
 - `subscription.updated` → sync status
 - `subscription.canceled` → downgrade user role
+
+### Webhook correlation (`customData`)
+
+Implemented in `SubscribersService` for **`subscription.created`** only (access-granting statuses):
+
+| `customData` | Behavior |
+|--------------|----------|
+| `activationId` only | Onboarding paid flow: mark activation, user + subscriber as designed |
+| `userId` only | Authenticated checkout: subscriber for that user |
+| Both `activationId` and `userId` | Log warning, **skip** (ambiguous — manual reconciliation) |
+| Neither | Log warning, **skip** (no user creation by email) |
 
 ## Dev Tunnels
 
