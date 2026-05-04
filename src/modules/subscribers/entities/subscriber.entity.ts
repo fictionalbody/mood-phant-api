@@ -14,6 +14,7 @@ export class Subscriber extends BaseEntity {
   @Property()
   paddleCustomerId!: string;
 
+  /** Paddle Billing `subscription.status`; kept in sync by webhooks. */
   @Property()
   status!: string;
 }

@@ -9,6 +9,7 @@ import { SubscribersController } from './subscribers.controller';
 import { SubscribersService } from './subscribers.service';
 import { PaddleProvider } from './paddle.provider';
 
+/** Paddle webhooks, customer subscription state, and opt-in `ActiveSubscriptionGuard` for product APIs. */
 @Module({
   imports: [
     MikroOrmModule.forFeature([Subscriber]),

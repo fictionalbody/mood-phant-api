@@ -8,6 +8,8 @@ Paddle Billing integration for subscription management. Webhooks handled via `Su
 
 - **Opt-in guard:** `ActiveSubscriptionGuard` is applied only to product-facing routes (moods, thoughts, emotions, feelings, statistics, dictionaries, `GET /users/:id/entries`, and `POST /notification/push/test`). It queries the **`subscribers` table**: access is granted only when a row exists for the user with **`status` equal to `active` or `trialing`** — **not from JWT role alone**.
 - **`SubscribersService.ensureProductAccess(userId)`** centralizes this check; responses use **`403 Forbidden`** when no granting subscription exists.
+- **Error body (JSON):** `{ "message": "Active or trialing subscription required", "code": "subscription_inactive" }` — stable **`code`** for clients; see `subscriptionInactiveForbiddenBody()` in `src/modules/subscribers/constants/subscription-product-access.constants.ts`.
+- Granting statuses are defined once as **`PRODUCT_ACCESS_GRANT_STATUSES`** (`active`, `trialing`) and reused for webhooks, DB queries, and guards.
 - **Excluded from guard** (inactive subscribers still allowed): onboarding (`@Public`), auth (including logout / refresh / password flows), OTP, `GET/PATCH /users/:id` (profile), `GET subscribers/me`, `POST subscribers/manage`, webhook handler, AI onboarding (`@Public`).
 
 ## Payment Flow

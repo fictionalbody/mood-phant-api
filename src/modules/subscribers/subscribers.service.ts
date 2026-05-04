@@ -15,6 +15,11 @@ import {
   SubscriptionNotification,
 } from '@paddle/paddle-node-sdk';
 
+import {
+  PRODUCT_ACCESS_GRANT_STATUSES,
+  isProductAccessGrantStatus,
+  subscriptionInactiveForbiddenBody,
+} from './constants/subscription-product-access.constants';
 import { Subscriber } from './entities/subscriber.entity';
 import { UsersService } from '../users/users.service';
 import { OnboardingActivationsService } from '../onboarding-activations/onboarding-activations.service';
@@ -22,8 +27,6 @@ import { PADDLE_CLIENT } from './paddle.provider';
 import { ROLES } from 'src/configs/roles.config';
 
 enum SubscriptionStatus {
-  ACTIVE = 'active',
-  TRIALING = 'trialing',
   CANCELED = 'canceled',
 }
 
@@ -38,11 +41,6 @@ enum SubscriptionCorrelationType {
   MISSING = 'missing',
   AMBIGUOUS = 'ambiguous',
 }
-
-const ACCESS_GRANTING_SUBSCRIPTION_STATUSES = new Set<string>([
-  SubscriptionStatus.ACTIVE,
-  SubscriptionStatus.TRIALING,
-]);
 
 type SubscriptionCorrelation =
   | { type: SubscriptionCorrelationType.ONBOARDING; value: string }
@@ -81,22 +79,27 @@ export class SubscribersService {
     @Inject(PADDLE_CLIENT) private readonly paddle: Paddle,
   ) {}
 
+  /**
+   * Subscriber row if the user has any subscription currently granting product API access.
+   * Uses persisted `subscriber.status`; not JWT claims.
+   */
   async getMySubscriber(userId: string) {
     return this.subscriberRepo.findOne({
       user: userId,
       status: {
-        $in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING],
+        $in: [...PRODUCT_ACCESS_GRANT_STATUSES],
       },
     });
   }
 
+  /**
+   * Ensures the user may call opt-in-protected **product** routes (moods, journals, etc.).
+   * Throws `ForbiddenException` with `{ message, code }` produced by `subscriptionInactiveForbiddenBody()`.
+   */
   async ensureProductAccess(userId: string): Promise<void> {
     const subscriber = await this.getMySubscriber(userId);
     if (!subscriber) {
-      throw new ForbiddenException({
-        message: 'Active or trialing subscription required',
-        code: 'subscription_inactive',
-      });
+      throw new ForbiddenException(subscriptionInactiveForbiddenBody());
     }
   }
 
@@ -217,7 +220,7 @@ export class SubscribersService {
   }
 
   private grantsProductAccess(status: string): boolean {
-    return ACCESS_GRANTING_SUBSCRIPTION_STATUSES.has(status);
+    return isProductAccessGrantStatus(status);
   }
 
   private getSubscriptionCorrelation(

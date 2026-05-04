@@ -3,6 +3,7 @@ import type { Paddle } from '@paddle/paddle-node-sdk';
 import { EventName } from '@paddle/paddle-node-sdk';
 import { ForbiddenException } from '@nestjs/common';
 
+import { PRODUCT_ACCESS_GRANT_STATUSES } from './constants/subscription-product-access.constants';
 import { SubscribersService } from './subscribers.service';
 import { Subscriber } from './entities/subscriber.entity';
 import { UsersService } from '../users/users.service';
@@ -355,7 +356,7 @@ describe('SubscribersService', () => {
 
       expect(mockSubscriberRepo.findOne).toHaveBeenCalledWith({
         user: 'user-1',
-        status: { $in: ['active', 'trialing'] },
+        status: { $in: [...PRODUCT_ACCESS_GRANT_STATUSES] },
       });
     });
 
