@@ -9,7 +9,10 @@ import {
 
 import { EntityManager } from '@mikro-orm/postgresql';
 import { InjectRepository } from '@mikro-orm/nestjs';
-import { EntityRepository } from '@mikro-orm/core';
+import {
+  EntityRepository,
+  UniqueConstraintViolationException,
+} from '@mikro-orm/core';
 
 import { AUTH_PROVIDERS } from 'src/common/constants';
 import { AuthUser } from 'src/common/interfaces';
@@ -21,7 +24,10 @@ import { UsersService } from '../users/users.service';
 import { OnboardingActivation } from './entities/onboarding-activation.entity';
 import { CreateOnboardingActivationDto } from './dto/create-onboarding-activation.dto';
 import { OnboardingActivationResponseDto } from './dto/onboarding-activation-response.dto';
-import { OnboardingActivationStatus } from './interfaces/onboarding-activation-status.interface';
+import {
+  OnboardingActivationStatus,
+  OnboardingChoicesSnapshot,
+} from './interfaces/onboarding-activation-status.interface';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -56,6 +62,7 @@ export class OnboardingActivationsService {
     dto: CreateOnboardingActivationDto,
   ): Promise<OnboardingActivationResponseDto> {
     const email = this.normalizeEmail(dto.email);
+    const { onboardingChoices } = dto;
 
     const existingUser = await this.usersService.findByEmail(email);
     if (existingUser) {
@@ -65,13 +72,100 @@ export class OnboardingActivationsService {
       });
     }
 
-    const activation = this.activationRepo.create({
+    try {
+      return await this.em.transactional(async (tem) =>
+        this.upsertCreatedActivationInTransaction(
+          tem,
+          email,
+          onboardingChoices,
+        ),
+      );
+    } catch (error: unknown) {
+      if (!this.isUniqueConstraintViolation(error)) {
+        throw error;
+      }
+      return this.em.transactional(async (tem) =>
+        this.finishUpsertAfterConcurrentInsert(
+          tem,
+          email,
+          onboardingChoices,
+          error,
+        ),
+      );
+    }
+  }
+
+  private activationRepository(
+    tem: EntityManager,
+  ): EntityRepository<OnboardingActivation> {
+    return tem.getRepository(OnboardingActivation);
+  }
+
+  private isUniqueConstraintViolation(
+    error: unknown,
+  ): error is UniqueConstraintViolationException {
+    return error instanceof UniqueConstraintViolationException;
+  }
+
+  private async finishUpsertAfterConcurrentInsert(
+    tem: EntityManager,
+    email: string,
+    onboardingChoices: OnboardingChoicesSnapshot,
+    uniqueViolation: UniqueConstraintViolationException,
+  ): Promise<OnboardingActivationResponseDto> {
+    const activation = await this.activationRepository(tem).findOne({ email });
+
+    if (!activation) {
+      throw uniqueViolation;
+    }
+
+    return this.applyChoicesUpdateToCreatedActivation(
+      activation,
+      onboardingChoices,
+      tem,
+    );
+  }
+
+  private async upsertCreatedActivationInTransaction(
+    tem: EntityManager,
+    email: string,
+    onboardingChoices: OnboardingChoicesSnapshot,
+  ): Promise<OnboardingActivationResponseDto> {
+    const repo = this.activationRepository(tem);
+    const existing = await repo.findOne({ email });
+
+    if (existing) {
+      return this.applyChoicesUpdateToCreatedActivation(
+        existing,
+        onboardingChoices,
+        tem,
+      );
+    }
+
+    const activation = repo.create({
       email,
       status: OnboardingActivationStatus.CREATED,
-      onboardingChoices: dto.onboardingChoices,
+      onboardingChoices,
     });
+    await tem.flush();
 
-    await this.em.flush();
+    return OnboardingActivationResponseDto.fromEntity(activation);
+  }
+
+  private async applyChoicesUpdateToCreatedActivation(
+    activation: OnboardingActivation,
+    onboardingChoices: OnboardingChoicesSnapshot,
+    tem: EntityManager,
+  ): Promise<OnboardingActivationResponseDto> {
+    if (activation.status !== OnboardingActivationStatus.CREATED) {
+      throw new ConflictException({
+        code: 'activation_not_mutable',
+        message: 'Onboarding activation cannot be updated in its current state',
+      });
+    }
+
+    activation.onboardingChoices = onboardingChoices;
+    await tem.flush();
 
     return OnboardingActivationResponseDto.fromEntity(activation);
   }

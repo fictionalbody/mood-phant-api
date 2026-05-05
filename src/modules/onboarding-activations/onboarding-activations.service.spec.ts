@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { EntityRepository } from '@mikro-orm/core';
+import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import type { EntityManager } from '@mikro-orm/postgresql';
 
 import { OnboardingActivationsService } from './onboarding-activations.service';
@@ -20,8 +21,20 @@ const mockRepo = {
   findOne: jest.fn(),
 };
 
+const mockFlush = jest.fn();
+const mockTransactional = jest.fn(
+  async (cb: (tem: EntityManager) => Promise<unknown>) => {
+    const tem = {
+      getRepository: () => mockRepo,
+      flush: mockFlush,
+    };
+    return cb(tem as unknown as EntityManager);
+  },
+);
+
 const mockEm = {
-  flush: jest.fn(),
+  flush: mockFlush,
+  transactional: mockTransactional,
 };
 
 const mockUsersService = {
@@ -57,6 +70,15 @@ describe('OnboardingActivationsService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockTransactional.mockImplementation(
+      async (cb: (tem: EntityManager) => Promise<unknown>) => {
+        const tem = {
+          getRepository: () => mockRepo,
+          flush: mockFlush,
+        };
+        return cb(tem as unknown as EntityManager);
+      },
+    );
     service = new OnboardingActivationsService(
       mockRepo as unknown as EntityRepository<OnboardingActivation>,
       mockEm as unknown as EntityManager,
@@ -69,6 +91,7 @@ describe('OnboardingActivationsService', () => {
   describe('create', () => {
     it('normalizes email and delegates mapping to DTO factory', async () => {
       mockUsersService.findByEmail.mockResolvedValue(null);
+      mockRepo.findOne.mockResolvedValue(null);
 
       const now = new Date();
       const activation: Partial<OnboardingActivation> = {
@@ -80,7 +103,7 @@ describe('OnboardingActivationsService', () => {
         updatedAt: now,
       };
       mockRepo.create.mockReturnValue(activation);
-      mockEm.flush.mockResolvedValue(undefined);
+      mockFlush.mockResolvedValue(undefined);
 
       const fromEntitySpy = jest
         .spyOn(OnboardingActivationResponseDto, 'fromEntity')
@@ -102,13 +125,141 @@ describe('OnboardingActivationsService', () => {
       expect(mockUsersService.findByEmail).toHaveBeenCalledWith(
         'user@example.com',
       );
+      expect(mockRepo.findOne).toHaveBeenCalledWith({
+        email: 'user@example.com',
+      });
       expect(mockRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({ email: 'user@example.com' }),
       );
+      expect(mockTransactional).toHaveBeenCalledTimes(1);
       expect(fromEntitySpy).toHaveBeenCalledWith(activation);
       expect(result.activationId).toBe('uuid-1');
 
       fromEntitySpy.mockRestore();
+    });
+
+    it('updates onboardingChoices when a CREATED activation already exists for the email', async () => {
+      mockUsersService.findByEmail.mockResolvedValue(null);
+
+      const now = new Date();
+      const existing = buildActivation({
+        id: 'same-uuid',
+        email: 'user@example.com',
+        status: OnboardingActivationStatus.CREATED,
+        onboardingChoices: { goal: 'old' },
+        createdAt: now,
+        updatedAt: now,
+      });
+      mockRepo.findOne.mockResolvedValue(existing);
+      mockFlush.mockResolvedValue(undefined);
+
+      const fromEntitySpy = jest
+        .spyOn(OnboardingActivationResponseDto, 'fromEntity')
+        .mockReturnValue(
+          Object.assign(new OnboardingActivationResponseDto(), {
+            activationId: 'same-uuid',
+            email: 'user@example.com',
+            status: OnboardingActivationStatus.CREATED,
+            createdAt: now,
+            updatedAt: now,
+          }),
+        );
+
+      await service.create({
+        email: 'user@example.com',
+        onboardingChoices: { goal: 'new goal' },
+      });
+
+      expect(mockRepo.create).not.toHaveBeenCalled();
+      expect(existing.onboardingChoices).toEqual({ goal: 'new goal' });
+      expect(mockFlush).toHaveBeenCalled();
+      expect(mockTransactional).toHaveBeenCalledTimes(1);
+
+      fromEntitySpy.mockRestore();
+    });
+
+    it('throws ConflictException with activation_not_mutable when activation is not CREATED', async () => {
+      mockUsersService.findByEmail.mockResolvedValue(null);
+      const existing = buildActivation({
+        status: OnboardingActivationStatus.PAID,
+      });
+      mockRepo.findOne.mockResolvedValue(existing);
+
+      const call = () =>
+        service.create({
+          email: 'user@example.com',
+          onboardingChoices: {},
+        });
+
+      await expect(call()).rejects.toThrow(ConflictException);
+      await expect(call()).rejects.toMatchObject({
+        response: { code: 'activation_not_mutable' },
+      });
+      expect(mockRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('retries with update when first flush hits unique constraint (concurrent inserts)', async () => {
+      mockUsersService.findByEmail.mockResolvedValue(null);
+      const now = new Date();
+      const winner = buildActivation({
+        id: 'winner-uuid',
+        email: 'race@example.com',
+        status: OnboardingActivationStatus.CREATED,
+        onboardingChoices: { from: 'other' },
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      mockRepo.findOne
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(winner);
+      mockRepo.create.mockReturnValue(
+        buildActivation({ id: 'loser', email: 'race@example.com' }),
+      );
+      mockFlush
+        .mockRejectedValueOnce(
+          new UniqueConstraintViolationException(new Error('23505')),
+        )
+        .mockResolvedValue(undefined);
+
+      const fromEntitySpy = jest
+        .spyOn(OnboardingActivationResponseDto, 'fromEntity')
+        .mockReturnValue(
+          Object.assign(new OnboardingActivationResponseDto(), {
+            activationId: 'winner-uuid',
+            email: 'race@example.com',
+            status: OnboardingActivationStatus.CREATED,
+            createdAt: now,
+            updatedAt: now,
+          }),
+        );
+
+      await service.create({
+        email: 'race@example.com',
+        onboardingChoices: { from: 'retry' },
+      });
+
+      expect(mockTransactional).toHaveBeenCalledTimes(2);
+      expect(winner.onboardingChoices).toEqual({ from: 'retry' });
+      expect(mockFlush).toHaveBeenCalledTimes(2);
+
+      fromEntitySpy.mockRestore();
+    });
+
+    it('propagates non-unique flush errors without a retry transaction', async () => {
+      mockUsersService.findByEmail.mockResolvedValue(null);
+      mockRepo.findOne.mockResolvedValue(null);
+      mockRepo.create.mockReturnValue(buildActivation({ id: 'new' }));
+      mockFlush.mockRejectedValue(new Error('connection reset'));
+
+      await expect(
+        service.create({
+          email: 'user@example.com',
+          onboardingChoices: {},
+        }),
+      ).rejects.toThrow('connection reset');
+
+      expect(mockTransactional).toHaveBeenCalledTimes(1);
     });
 
     it('throws ConflictException with email_already_exists code when user exists', async () => {
@@ -193,7 +344,7 @@ describe('OnboardingActivationsService', () => {
 
       expect(result).toEqual({ user, isNewUser: false });
       expect(mockUsersService.createUser).not.toHaveBeenCalled();
-      expect(mockEm.flush).not.toHaveBeenCalled();
+      expect(mockFlush).not.toHaveBeenCalled();
     });
 
     it('returns null when activation status is not CREATED (e.g. SUPERSEDED)', async () => {
@@ -231,7 +382,7 @@ describe('OnboardingActivationsService', () => {
       mockRepo.findOne.mockResolvedValue(activation);
       mockUsersService.findByEmail.mockResolvedValue(null);
       mockUsersService.createUser.mockResolvedValue(createdUser);
-      mockEm.flush.mockResolvedValue(undefined);
+      mockFlush.mockResolvedValue(undefined);
 
       const result = await service.markPaidFromSubscription('uuid-1');
 
@@ -241,7 +392,7 @@ describe('OnboardingActivationsService', () => {
       expect(activation.status).toBe(OnboardingActivationStatus.PAID);
       expect(activation.user).toBe(createdUser);
       expect(activation.paidAt).toBeInstanceOf(Date);
-      expect(mockEm.flush).toHaveBeenCalled();
+      expect(mockFlush).toHaveBeenCalled();
       expect(result).toEqual({ user: createdUser, isNewUser: true });
     });
   });
@@ -252,7 +403,9 @@ describe('OnboardingActivationsService', () => {
 
       await service.trySendAndMarkActivationEmail('uuid-x');
 
-      expect(mockEmailService.sendSubscriptionActivatedEmail).not.toHaveBeenCalled();
+      expect(
+        mockEmailService.sendSubscriptionActivatedEmail,
+      ).not.toHaveBeenCalled();
     });
 
     it('does nothing when activation already has accessEmailSentAt', async () => {
@@ -263,7 +416,9 @@ describe('OnboardingActivationsService', () => {
 
       await service.trySendAndMarkActivationEmail('uuid-1');
 
-      expect(mockEmailService.sendSubscriptionActivatedEmail).not.toHaveBeenCalled();
+      expect(
+        mockEmailService.sendSubscriptionActivatedEmail,
+      ).not.toHaveBeenCalled();
     });
 
     it('sends activation email and records timestamp on success', async () => {
@@ -272,15 +427,15 @@ describe('OnboardingActivationsService', () => {
       mockEmailService.sendSubscriptionActivatedEmail.mockResolvedValue(
         undefined,
       );
-      mockEm.flush.mockResolvedValue(undefined);
+      mockFlush.mockResolvedValue(undefined);
 
       await service.trySendAndMarkActivationEmail('uuid-1');
 
-      expect(mockEmailService.sendSubscriptionActivatedEmail).toHaveBeenCalledWith(
-        activation.email,
-      );
+      expect(
+        mockEmailService.sendSubscriptionActivatedEmail,
+      ).toHaveBeenCalledWith(activation.email);
       expect(activation.accessEmailSentAt).toBeInstanceOf(Date);
-      expect(mockEm.flush).toHaveBeenCalled();
+      expect(mockFlush).toHaveBeenCalled();
     });
 
     it('swallows email send errors without rethrowing', async () => {
@@ -399,7 +554,7 @@ describe('OnboardingActivationsService', () => {
         access_token: 'at-xxx',
         refresh_token: 'rt-xxx',
       });
-      mockEm.flush.mockResolvedValue(undefined);
+      mockFlush.mockResolvedValue(undefined);
 
       const tokens = await service.createAuthSession('uuid-1');
 
@@ -408,7 +563,7 @@ describe('OnboardingActivationsService', () => {
       );
       expect(activation.status).toBe(OnboardingActivationStatus.CLAIMED);
       expect(activation.claimedAt).toBeInstanceOf(Date);
-      expect(mockEm.flush).toHaveBeenCalled();
+      expect(mockFlush).toHaveBeenCalled();
       expect(tokens).toEqual({
         access_token: 'at-xxx',
         refresh_token: 'rt-xxx',

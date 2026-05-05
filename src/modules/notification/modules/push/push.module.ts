@@ -1,5 +1,5 @@
 import { BullModule } from '@nestjs/bullmq';
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { PushController } from './push.controller';
 import { PushDailyProcessor } from './push-daily.processor';
 import { PushService } from './push.service';
@@ -10,7 +10,7 @@ import { SubscribersModule } from '../../../subscribers/subscribers.module';
 
 @Module({
   imports: [
-    SubscribersModule,
+    forwardRef(() => SubscribersModule),
     MikroOrmModule.forFeature([PushSubscription]),
     BullModule.registerQueue({
       name: QUEUES_KEY.PUSH_NOTIFICATION_DAILY,

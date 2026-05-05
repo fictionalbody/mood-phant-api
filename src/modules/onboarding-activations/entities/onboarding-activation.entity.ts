@@ -1,4 +1,4 @@
-import { Entity, Index, ManyToOne, Property } from '@mikro-orm/core';
+import { Entity, ManyToOne, Property, Unique } from '@mikro-orm/core';
 
 import { BaseEntity } from 'src/common/entities';
 import { User } from 'src/modules/users/entities/user.entity';
@@ -8,8 +8,8 @@ import {
 } from '../interfaces/onboarding-activation-status.interface';
 
 @Entity({ tableName: 'onboarding_activations' })
+@Unique({ name: 'onboarding_activations_email_unique', properties: ['email'] })
 export class OnboardingActivation extends BaseEntity {
-  @Index()
   @Property()
   email!: string;
 

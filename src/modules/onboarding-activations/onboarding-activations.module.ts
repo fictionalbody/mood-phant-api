@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 
 import { AuthModule } from '../auth/auth.module';
@@ -12,8 +12,8 @@ import { OnboardingActivationsService } from './onboarding-activations.service';
   imports: [
     MikroOrmModule.forFeature([OnboardingActivation]),
     UsersModule,
-    AuthModule,
-    NotificationModule,
+    forwardRef(() => AuthModule),
+    forwardRef(() => NotificationModule),
   ],
   controllers: [OnboardingActivationsController],
   providers: [OnboardingActivationsService],

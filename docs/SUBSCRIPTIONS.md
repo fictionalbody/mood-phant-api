@@ -21,7 +21,7 @@ Paddle Billing integration for subscription management. Webhooks handled via `Su
 
 ### Paid onboarding (Phase 2)
 
-For checkout started from **onboarding**, the client should pass `activationId` in Paddle **`customData`** (and the locked email in checkout as today). After a successful `subscription.created` in `active` or `trialing` status, the backend marks the activation paid/ready, creates the user when needed (`password = null`), attaches the subscriber, and sends the **informational** first-subscription email (no login links or tokens).
+For checkout started from **onboarding**, the client should pass `activationId` in Paddle **`customData`** (and the locked email in checkout as today). **`POST /api/v1.0/onboarding-activations`** is **idempotent per normalized email**: repeating the request updates `onboardingChoices` on the existing **CREATED** row and returns the **same `activationId`**. Conflicts: registered user with that email (`email_already_exists`), or an activation row that is no longer **CREATED** without a matching user (`activation_not_mutable` — data anomaly / manual fix). After a successful `subscription.created` in `active` or `trialing` status, the backend marks the activation paid/ready, creates the user when needed (`password = null`), attaches the subscriber, and sends the **informational** first-subscription email (no login links or tokens).
 
 The app then obtains a normal session by calling:
 

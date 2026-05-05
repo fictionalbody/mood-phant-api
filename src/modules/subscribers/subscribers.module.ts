@@ -14,7 +14,7 @@ import { PaddleProvider } from './paddle.provider';
   imports: [
     MikroOrmModule.forFeature([Subscriber]),
     forwardRef(() => UsersModule),
-    OnboardingActivationsModule,
+    forwardRef(() => OnboardingActivationsModule),
   ],
   controllers: [SubscribersController],
   providers: [SubscribersService, PaddleProvider, ActiveSubscriptionGuard],
